@@ -1252,7 +1252,7 @@ gh pr merge --squash --delete-branch
 
 **Goal:** One host marks a student as attended; that single row is the verification.
 
-**Files:** new migration, `supabase/tests/attendance.test.sql`, matrix rows 14, 15, 22, 23 in `matrix.test.sql`, regenerated types.
+**Files:** new migration, `supabase/tests/attendance.test.sql`, matrix rows 7, 14, 15, 21, 22 in `matrix.test.sql`, regenerated types.
 
 **Acceptance:**
 
@@ -1285,7 +1285,7 @@ gh pr merge --squash --delete-branch
 
 **Goal:** Extensible badges awarded automatically from verified attendance.
 
-**Files:** new migration (`badges`, `user_badges`, award function and trigger, seed rows for thresholds 1, 5, 10, 25, 50), `supabase/tests/badges.test.sql`, regenerated types.
+**Files:** new migration (`badges`, `user_badges`, award function and trigger, seed rows for thresholds 1, 5, 10, 25, 50), `supabase/tests/badges.test.sql`, matrix rows 21, 22, 23 in `matrix.test.sql`, regenerated types.
 
 **Acceptance:**
 
@@ -1405,6 +1405,40 @@ git checkout -b t42-attendance-requests
 git add -A
 git commit -m "feat(attendance): attendance requests accepted by a host"
 git push -u origin t42-attendance-requests
+gh pr create --fill
+# when CI is green
+gh pr merge --squash --delete-branch
+```
+
+### T54 · Other people's profiles
+
+**Model:** Opus · **Depends on:** T41
+
+**Goal:** Any signed-in user can open another person's profile and see their display name, plus their attended events and badges if that person chose to show them (`PLAN.md` Q15).
+
+**Files:** new migration (`profiles.show_attended`, its column grant, read functions for another person's profile), `supabase/tests/people.test.sql`, matrix rows 20 and 29 in `matrix.test.sql`, `src/features/profile/ShowAttendedSetting.tsx`, `PersonPage.tsx`, route `/people/:id`, links from host names in the event dialog, `src/features/about/PrivacyPage.tsx`, queries, tests, regenerated types.
+
+**Acceptance:**
+
+- `show_attended` defaults to `false`; a person changes only their own.
+- Signed-in users read one person's display name by id. The attended list (event title and date) and badges come back only when that person shows them. Visitors get nothing.
+- `profiles`, `rsvps`, `attendance_verifications` and `user_badges` do not become readable to other users: no email, RSVP or list of users is exposed.
+- Own profile has the setting "Show my attended events on my profile", with a line saying that signed-in people will see attended events and badges.
+- Another person's profile never shows email or RSVPs. When hidden, it says "{name} does not show attended events".
+- The privacy page says who can see names, attended events and badges, and that attended events and badges are hidden until turned on.
+
+**Tests (pgTAP + client):** off by default; shown and hidden lists as user, member of another organization and visitor; turning it off hides both again; cannot change another person's setting; email and RSVPs stay closed; profile states; setting saves and rolls back on error.
+
+**Git:**
+
+```
+# before
+git checkout main && git pull
+git checkout -b t54-people-profiles
+# after reviewing git status and git diff
+git add -A
+git commit -m "feat(profile): view other people's profiles with opt-in attendance"
+git push -u origin t54-people-profiles
 gh pr create --fill
 # when CI is green
 gh pr merge --squash --delete-branch
