@@ -306,8 +306,9 @@ gh pr merge --squash --delete-branch
 - Delete: admin only.
 - Hosts: readable wherever the event is readable; insert and delete by `can_manage_event`; the user must be a member of the event's organization; `display_name` snapshot filled and kept in sync by trigger; an event cannot become `published` with zero hosts; the last host of a published event cannot be removed.
 - Removing a membership deletes that user's host rows on that organization's events that have not started.
+- Deleting an organization deletes all its events and their host rows (`on delete cascade`). The last-host rule must not block this, nor the deletion of a single published event.
 
-**Tests (pgTAP):** every rule above, including: member of B cannot insert, update or add hosts on A's event; member cannot change `going_count`; member cannot move an event to another organization; visitor cannot see drafts; publishing without a host fails; adding a non-member as host fails; display-name change propagates.
+**Tests (pgTAP):** every rule above, including: member of B cannot insert, update or add hosts on A's event; member cannot change `going_count`; member cannot move an event to another organization; visitor cannot see drafts; publishing without a host fails; adding a non-member as host fails; display-name change propagates; admin deletes an organization that has draft, published, cancelled and past events, and all of them go with their hosts while another organization's events stay.
 
 **Git:**
 
@@ -369,8 +370,9 @@ gh pr merge --squash --delete-branch
 - Bucket is public-read, 1 MB size limit, MIME allow-list `image/webp`, `image/jpeg`, `image/png`.
 - Object path convention: `<organization_id>/<event_id>/<random>.webp`.
 - Insert, update and delete allowed only when the first path segment is an organization the user is a member of, or the user is admin.
+- Select on `storage.objects` for the same people: the Storage API needs it to list and remove files. Visitors see flyers through the public URL and cannot list the bucket.
 
-**Tests (pgTAP):** member of A can insert under A's path and not under B's; plain user and visitor cannot insert anywhere; admin can insert anywhere; a member of B cannot delete A's object.
+**Tests (pgTAP):** member of A can insert under A's path and not under B's; plain user and visitor cannot insert anywhere; admin can insert anywhere; a member of B cannot delete A's object; a member of A and admin can list and delete A's objects; a member of B, plain user and visitor cannot list them.
 
 **Git:**
 
@@ -818,7 +820,7 @@ gh pr merge --squash --delete-branch
 
 **Model:** Sonnet · **Depends on:** T15, T08
 
-**Goal:** The admin creates and edits organizations and their labels.
+**Goal:** The admin creates, edits, archives and deletes organizations.
 
 **Files:** `src/features/admin/AdminLayout.tsx`, `OrganizationsPage.tsx`, `OrganizationForm.tsx`, `queries.ts`, routes `/admin`, `/admin/organizations`, tests.
 
@@ -827,9 +829,10 @@ gh pr merge --squash --delete-branch
 - List shows name, label rendered as it will appear on events, member count, archived state.
 - Create and edit: name, label (2–24), color chosen from the eight swatches (each swatch has a text name; selection is not color-only).
 - Archive and unarchive with a confirmation; archived organizations are not offered in the event form.
+- Delete takes two steps. The Delete button on an organization only opens a confirmation dialog: "Are you sure you want to delete {organization name}? This permanently deletes its events and memberships. You can archive it instead." The dialog offers Delete, Archive and Cancel. Cancel has the initial focus, Delete uses `--danger`, and Archive is left out when the organization is already archived.
 - Loading, empty ("No organizations yet. Create the first one.") and error states. Server errors (duplicate name) appear on the field.
 
-**Tests:** Validation; duplicate-name error placement; archive flow; swatch selection is keyboard-operable.
+**Tests:** Validation; duplicate-name error placement; archive flow; the Delete button alone deletes nothing; confirming deletes; Archive in the dialog archives and does not delete; Cancel changes nothing; swatch selection is keyboard-operable.
 
 **Git:**
 
@@ -915,21 +918,23 @@ gh pr merge --squash --delete-branch
 
 ### T28 · Flyer upload with in-browser compression
 
-**Model:** Sonnet · **Depends on:** T27, T11
+**Model:** Sonnet · **Depends on:** T27, T11, T25
 
 **Goal:** Attach a flyer to an event without relying on paid image transformations.
 
-**Files:** `src/features/events/form/FlyerInput.tsx`, `src/lib/image/compress.ts`, `useUploadFlyer.ts`, tests.
+**Files:** `src/features/events/form/FlyerInput.tsx`, `src/lib/image/compress.ts`, `useUploadFlyer.ts`, `src/lib/flyers.ts` (shared file removal), small changes to the delete mutations from T25 and T27, tests.
 
 **Acceptance:**
 
 - Accepts JPEG, PNG, WebP up to 15 MB input; resizes so the longest side is at most 1600px and encodes WebP, stepping quality down until ≤300 KB (hard stop at 1 MB with a clear error).
 - Shows a preview, the final size, and progress; can replace or remove.
-- Uploads to `<organization_id>/<event_id>/<random>.webp`, stores path, width and height on the event, and deletes the previous file on replace.
+- Uploads to `<organization_id>/<event_id>/<random>.webp`, stores path, width and height on the event, and deletes the previous file on replace or remove.
+- Deleting an event removes every file under `<organization_id>/<event_id>/`; deleting an organization removes every file under `<organization_id>/`. List the folders (all pages) instead of relying on `flyer_path`, so leftover files go too.
+- The database delete runs first, and files are removed only after it succeeds, so a refused delete never leaves an event without its flyer. If removing the files fails, the item stays deleted and the admin sees "Deleted, but some flyer files could not be removed." with a Try again button.
 - Reads EXIF orientation correctly; strips metadata.
 - Uses canvas APIs only; no new dependency unless the task is escalated.
 
-**Tests:** Dimension math (landscape, portrait, already small); quality step-down loop with a mocked encoder; rejects unsupported types and oversize output; path format.
+**Tests:** Dimension math (landscape, portrait, already small); quality step-down loop with a mocked encoder; rejects unsupported types and oversize output; path format; deleting an event or an organization removes its files and no others, across more than one page of results; a failed database delete removes no files; a failed file removal shows the message and can be retried.
 
 **Git:**
 

@@ -23,7 +23,67 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "profiles": {
+            "categories": {
+                  Row: {
+                    "id": string,"name": string,"slug": string,"sort_order": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: string,"name": string,"slug": string,"sort_order"?: number
+                  }
+                  Update: {
+                    "id"?: string,"name"?: string,"slug"?: string,"sort_order"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"memberships": {
+                  Row: {
+                    "added_by": string | null,"created_at": string,"organization_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "added_by"?: string | null,"created_at"?: string,"organization_id": string,"user_id": string
+                  }
+                  Update: {
+                    "added_by"?: string | null,"created_at"?: string,"organization_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "memberships_added_by_fkey"
+      columns: ["added_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "memberships_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "memberships_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"organizations": {
+                  Row: {
+                    "color_key": string,"created_at": string,"id": string,"is_archived": boolean,"label": string,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "color_key": string,"created_at"?: string,"id"?: string,"is_archived"?: boolean,"label": string,"name": string
+                  }
+                  Update: {
+                    "color_key"?: string,"created_at"?: string,"id"?: string,"is_archived"?: boolean,"label"?: string,"name"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"profiles": {
                   Row: {
                     "created_at": string,"display_name": string,"email": string,"id": string,"role": string
                   }
@@ -45,6 +105,9 @@ export type Database = {
           Functions: {
             "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"is_org_member":
+{ Args: { "org_id": string }; Returns: boolean
                            }
           }
           Enums: {
