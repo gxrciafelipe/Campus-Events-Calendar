@@ -155,6 +155,32 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"rsvps": {
+                  Row: {
+                    "created_at": string,"event_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"event_id": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"event_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "rsvps_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "rsvps_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -163,6 +189,11 @@ isOneToOne: false
           Functions: {
             "can_manage_event":
 { Args: { "event_id": string }; Returns: boolean
+                           },
+"event_attendees":
+{ Args: { "event_id": string }; Returns: {
+              "created_at": string,"display_name": string,"user_id": string
+            }[]
                            },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
