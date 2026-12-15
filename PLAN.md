@@ -218,7 +218,7 @@ A trigger on `attendance_verifications` recounts the student's verified events a
 
 ### Helper functions used by policies
 
-`is_admin()`, `is_org_member(org_id)`, `is_event_host(event_id)`, `can_manage_event(event_id)` (admin or member of the event's organization). All `security definer`, `stable`, with a fixed `search_path`, and covered by tests.
+`is_admin()`, `is_org_member(org_id)`, `is_event_host(event_id)`, `can_manage_event(event_id)` (admin or member of the event's organization), `flyer_organization_id(object_name)` (the organization in a flyer's path, or null). All `security definer` and `stable`, except `flyer_organization_id`, which reads no table and is plain `immutable`. All have a fixed `search_path` and are covered by tests.
 
 ---
 

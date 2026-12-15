@@ -195,6 +195,9 @@ isOneToOne: false
               "created_at": string,"display_name": string,"user_id": string
             }[]
                            },
+"flyer_organization_id":
+{ Args: { "object_name": string }; Returns: string
+                           },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
