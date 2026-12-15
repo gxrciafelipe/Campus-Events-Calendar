@@ -37,6 +37,64 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"event_hosts": {
+                  Row: {
+                    "display_name": string,"event_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "display_name"?: string,"event_id": string,"user_id": string
+                  }
+                  Update: {
+                    "display_name"?: string,"event_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "event_hosts_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_hosts_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"events": {
+                  Row: {
+                    "category_id": string,"created_at": string,"created_by": string | null,"description": string,"ends_at": string,"flyer_height": number | null,"flyer_path": string | null,"flyer_width": number | null,"going_count": number,"id": string,"location": string,"organization_id": string,"starts_at": string,"status": string,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "category_id": string,"created_at"?: string,"created_by"?: string | null,"description"?: string,"ends_at": string,"flyer_height"?: number | null,"flyer_path"?: string | null,"flyer_width"?: number | null,"going_count"?: number,"id"?: string,"location": string,"organization_id": string,"starts_at": string,"status"?: string,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "category_id"?: string,"created_at"?: string,"created_by"?: string | null,"description"?: string,"ends_at"?: string,"flyer_height"?: number | null,"flyer_path"?: string | null,"flyer_width"?: number | null,"going_count"?: number,"id"?: string,"location"?: string,"organization_id"?: string,"starts_at"?: string,"status"?: string,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "events_category_id_fkey"
+      columns: ["category_id"]
+isOneToOne: false
+      referencedRelation: "categories"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "events_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "events_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"memberships": {
                   Row: {
                     "added_by": string | null,"created_at": string,"organization_id": string,"user_id": string
@@ -103,8 +161,14 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "is_admin":
+            "can_manage_event":
+{ Args: { "event_id": string }; Returns: boolean
+                           },
+"is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"is_event_host":
+{ Args: { "event_id": string }; Returns: boolean
                            },
 "is_org_member":
 { Args: { "org_id": string }; Returns: boolean
