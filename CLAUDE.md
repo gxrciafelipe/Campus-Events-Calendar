@@ -108,3 +108,4 @@ End your final message with, in this order:
 3. Manual steps for the owner, if any (dashboard settings, env vars, `supabase db push`).
 4. The output of `npm run check` (and `npm run db:test` when relevant): pass or fail, no paraphrase.
 5. The git commands from the task, verbatim.
+6. A pull request message, pasted in the chat for the owner to copy into GitHub. Write one for every PR: a title (conventional commit subject), then a description that fills in `.github/pull_request_template.md`. Put the title and the description in separate fenced code blocks of raw markdown. Tick only the checks that actually ran and passed. Do not save the message to a file or open the PR yourself.

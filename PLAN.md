@@ -134,6 +134,8 @@ A trigger on `auth.users` creates the row. Clients are granted UPDATE on `displa
 
 Organizations are rows, never code. No organization name appears in any migration, policy or component.
 
+Deleting an organization (admin only) permanently deletes its memberships and all its events, whatever their status or date, with everything attached to them. The app always asks for confirmation first and offers archiving instead.
+
 ### memberships
 
 | Column          | Type              | Notes     |
@@ -251,7 +253,7 @@ A trigger on `attendance_verifications` recounts the student's verified events a
 | 13  | Add or remove hosts (members of that org only)                              |    —    |  —   |     ✓      |           ✓           |         ✓         |
 | 14  | Mark a student as attended; undo it                                         |    —    |  —   |     —      |           ✓           |         ✓         |
 | 15  | Mark oneself as attended                                                    |    —    |  —   |     —      |           —           |         —         |
-| 16  | Create, edit, archive organizations                                         |    —    |  —   |     —      |           —           |         ✓         |
+| 16  | Create, edit, archive, delete organizations                                 |    —    |  —   |     —      |           —           |         ✓         |
 | 17  | Add or remove organization members                                          |    —    |  —   |     —      |           —           |         ✓         |
 | 18  | List all users (name, email)                                                |    —    |  —   |     —      |           —           |         ✓         |
 | 19  | Change a user's global role                                                 |    —    |  —   |     —      |           —           |   ✓ (SQL only)    |
