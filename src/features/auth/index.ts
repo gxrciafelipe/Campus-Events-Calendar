@@ -8,3 +8,4 @@ export { useProfile } from './useProfile';
 export type { Profile } from './useProfile';
 export { useSession } from './useSession';
 export { useSignOut } from './useSignOut';
+export { useSupabase } from './useSupabase';
