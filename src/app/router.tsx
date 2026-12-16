@@ -3,7 +3,7 @@ import type { RouteObject } from 'react-router';
 import { AboutPage } from '../features/about/AboutPage';
 import { PrivacyPage } from '../features/about/PrivacyPage';
 import { AuthCallbackPage, RequireAdmin, RequireSession, SignInPage } from '../features/auth';
-import { DayView, MonthView } from '../features/calendar';
+import { DayView, MonthView, WeekView } from '../features/calendar';
 import { CalendarPlaceholder } from './CalendarPlaceholder';
 import { Layout } from './Layout';
 import { NotFound } from './NotFound';
@@ -15,6 +15,7 @@ export const routes: RouteObject[] = [
     children: [
       { path: '/', element: <CalendarPlaceholder /> },
       { path: '/month/:ym', element: <MonthView /> },
+      { path: '/week/:ymd', element: <WeekView /> },
       { path: '/day/:ymd', element: <DayView /> },
       { path: '/about', element: <AboutPage /> },
       { path: '/privacy', element: <PrivacyPage /> },
