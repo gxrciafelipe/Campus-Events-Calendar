@@ -244,6 +244,11 @@ export function formatLongDate(value: Date | DayKey): string {
   return format(instant, 'EEEE, MMMM d, yyyy', { in: zone });
 }
 
+/** "Tuesday, November 17" for a day key, the date part of a grid cell's accessible name. */
+export function formatDayLabel(key: DayKey): string {
+  return format(startOfDayInstant(key), 'EEEE, MMMM d', { in: zone });
+}
+
 /** "March 2025" for a month key, day key or instant. */
 export function formatMonthTitle(value: Date | DayKey | MonthKey): string {
   const instant =

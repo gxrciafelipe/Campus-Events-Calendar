@@ -7,6 +7,7 @@ import {
   dayOfMonth,
   dayRange,
   formatLongDate,
+  formatDayLabel,
   formatMonthTitle,
   formatTime,
   formatTimeRange,
@@ -312,6 +313,11 @@ describe('formatting', () => {
   it('formats weekday and day number helpers', () => {
     expect(formatWeekdayShort('2025-03-08')).toBe('Sat');
     expect(dayOfMonth('2025-03-08')).toBe(8);
+  });
+
+  it('formats a day label without the year', () => {
+    expect(formatDayLabel('2026-11-17')).toBe('Tuesday, November 17');
+    expect(formatDayLabel('2025-03-09')).toBe('Sunday, March 9');
   });
 });
 
