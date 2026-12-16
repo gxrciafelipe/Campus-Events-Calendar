@@ -4,13 +4,13 @@ import type { AppSupabaseClient } from '../lib/supabase';
 
 export interface QueryResult {
   data: unknown;
-  error: { message: string } | null;
+  error: { message: string; code?: string } | null;
 }
 
 export interface SupabaseMockOptions {
   /** `undefined`: no auth event yet (loading). `null`: signed out. A session: signed in. */
   initialSession?: Session | null;
-  /** What `from(table).select().eq().single()` resolves with, per table. */
+  /** What `from(table).select()...` resolves with (via `single`, `maybeSingle` or awaiting it), per table. */
   tables?: Record<string, QueryResult>;
   /** What `from(table).update(values).eq()` resolves with. Defaults to success. */
   updates?: Record<string, QueryResult>;
@@ -50,6 +50,8 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
   const fromCalls: string[] = [];
   const eqCalls: Array<[string, unknown]> = [];
   const updateCalls: Array<[string, unknown]> = [];
+  /** Every `select`, `lt`, `gt`, `order` and `in` call, in order, tagged with its table. */
+  const queryCalls: Array<{ table: string; method: string; args: unknown[] }> = [];
 
   const signInWithOAuth = vi
     .fn<(credentials: unknown) => Promise<{ data: object; error: { message: string } | null }>>()
@@ -86,13 +88,29 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
   const from = vi.fn((table: string) => {
     fromCalls.push(table);
     const result = options.tables?.[table] ?? { data: null, error: { message: 'No mock data' } };
+    const record =
+      (method: string) =>
+      (...args: unknown[]) => {
+        queryCalls.push({ table, method, args });
+        return builder;
+      };
     const builder = {
-      select: () => builder,
+      select: record('select'),
+      lt: record('lt'),
+      gt: record('gt'),
+      order: record('order'),
+      in: record('in'),
       eq: (column: string, value: unknown) => {
         eqCalls.push([column, value]);
         return builder;
       },
       single: () => Promise.resolve(result),
+      maybeSingle: () => Promise.resolve(result),
+      // Lets a list query be awaited directly, like the real filter builder.
+      then: (
+        onFulfilled: (value: QueryResult) => unknown,
+        onRejected?: (reason: unknown) => unknown,
+      ) => Promise.resolve(result).then(onFulfilled, onRejected),
       update: (values: unknown) => {
         updateCalls.push([table, values]);
         const updateResult = options.updates?.[table] ?? { data: null, error: null };
@@ -119,6 +137,7 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
     fromCalls,
     eqCalls,
     updateCalls,
+    queryCalls,
     signInWithOAuth,
     signOut,
     updateUser,
