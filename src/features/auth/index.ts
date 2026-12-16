@@ -1,4 +1,6 @@
 export { AuthCallbackPage } from './AuthCallbackPage';
+export { RequireAdmin } from './RequireAdmin';
+export { RequireSession } from './RequireSession';
 export { SessionProvider } from './SessionProvider';
 export type { SessionState } from './sessionContext';
 export { SignInPage } from './SignInPage';
