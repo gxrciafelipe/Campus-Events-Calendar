@@ -1,25 +1,17 @@
-import { Link, Outlet, useLocation } from 'react-router';
+import { Link, Outlet } from 'react-router';
 import { APP_NAME } from '../lib/config';
+import { AccountMenu } from './AccountMenu';
 import { FirstVisitNotice } from './FirstVisitNotice';
 import { Footer } from './Footer';
 
 export function Layout() {
-  const location = useLocation();
-  const here = `${location.pathname}${location.search}${location.hash}`;
-
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="flex items-center justify-between gap-4 px-4">
         <Link to="/" className="inline-flex min-h-12 items-center text-section font-semibold">
           {APP_NAME}
         </Link>
-        <Link
-          to="/sign-in"
-          state={{ from: here }}
-          className="inline-flex min-h-12 items-center text-primary underline"
-        >
-          Sign in
-        </Link>
+        <AccountMenu />
       </header>
       <FirstVisitNotice />
       <main className="flex-1 px-4 py-6">

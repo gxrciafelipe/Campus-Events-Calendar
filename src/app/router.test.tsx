@@ -1,12 +1,16 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { APP_NAME, CONTACT_EMAIL, INDEPENDENCE_NOTICE } from '../lib/config';
 import { renderWithProviders } from '../test/renderWithProviders';
+import { makeSession, makeUser } from '../test/supabaseMock';
+import type { SupabaseMockOptions } from '../test/supabaseMock';
 import { routes } from './router';
 
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
-  return render(<RouterProvider router={router} />);
+  return renderWithProviders(<RouterProvider router={router} />, {
+    supabase: { initialSession: null },
+  });
 }
 
 describe('app shell', () => {
@@ -36,9 +40,10 @@ describe('app shell', () => {
       );
     });
 
-    it('has a header with only the app name and an account entry point, and no images', () => {
+    it('has a header with only the app name and an account entry point, and no images', async () => {
       const { container } = renderAt(path);
       const header = screen.getByRole('banner');
+      await within(header).findByRole('link', { name: 'Sign in' });
       const links = within(header).getAllByRole('link');
       expect(links.map((link) => link.textContent)).toEqual([APP_NAME, 'Sign in']);
       expect(container.querySelector('img, svg, picture')).toBeNull();
@@ -113,9 +118,62 @@ describe('auth routes', () => {
   it('sends the header Sign in link back to the page it was clicked on', async () => {
     window.sessionStorage.clear();
     const { mock } = renderWithSession('/about');
-    fireEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Sign in' }));
+    fireEvent.click(
+      await within(screen.getByRole('banner')).findByRole('link', { name: 'Sign in' }),
+    );
     fireEvent.click(await screen.findByRole('button', { name: 'Continue with Google' }));
     await waitFor(() => expect(mock.signInWithOAuth).toHaveBeenCalled());
     expect(window.sessionStorage.getItem('auth:return-to')).toBe('/about');
+  });
+});
+
+describe('route guards', () => {
+  const adminRow = { id: 'user-1', display_name: 'Ada', email: 'ada@example.com', role: 'admin' };
+  const userRow = { ...adminRow, role: 'user' };
+
+  function renderGuarded(path: string, supabase: SupabaseMockOptions) {
+    const router = createMemoryRouter(routes, { initialEntries: [path] });
+    renderWithProviders(<RouterProvider router={router} />, { supabase });
+    return router;
+  }
+
+  it('sends a signed-out visitor from /profile to sign-in, remembering /profile', async () => {
+    const router = renderGuarded('/profile', { initialSession: null });
+    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/sign-in');
+    expect(router.state.location.state).toEqual({ from: '/profile' });
+  });
+
+  it('shows the profile to a signed-in user', async () => {
+    renderGuarded('/profile', {
+      initialSession: makeSession(makeUser({ user_metadata: { display_name_confirmed: true } })),
+      tables: { profiles: { data: userRow, error: null } },
+    });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Profile' })).toBeInTheDocument();
+  });
+
+  it('renders not-found under /admin for a signed-out visitor', async () => {
+    renderGuarded('/admin/events', { initialSession: null });
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
+    ).toBeInTheDocument();
+  });
+
+  it('renders not-found under /admin for a signed-in user who is not an admin', async () => {
+    renderGuarded('/admin', {
+      initialSession: makeSession(makeUser({ user_metadata: { display_name_confirmed: true } })),
+      tables: { profiles: { data: userRow, error: null } },
+    });
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the admin area to an admin', async () => {
+    renderGuarded('/admin/organizations', {
+      initialSession: makeSession(makeUser({ user_metadata: { display_name_confirmed: true } })),
+      tables: { profiles: { data: adminRow, error: null } },
+    });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Admin' })).toBeInTheDocument();
   });
 });

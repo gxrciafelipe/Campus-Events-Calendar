@@ -2,10 +2,11 @@ import { createBrowserRouter, Navigate } from 'react-router';
 import type { RouteObject } from 'react-router';
 import { AboutPage } from '../features/about/AboutPage';
 import { PrivacyPage } from '../features/about/PrivacyPage';
-import { AuthCallbackPage, SignInPage } from '../features/auth';
+import { AuthCallbackPage, RequireAdmin, RequireSession, SignInPage } from '../features/auth';
 import { CalendarPlaceholder } from './CalendarPlaceholder';
 import { Layout } from './Layout';
 import { NotFound } from './NotFound';
+import { PlaceholderPage } from './PlaceholderPage';
 
 export const routes: RouteObject[] = [
   {
@@ -17,6 +18,34 @@ export const routes: RouteObject[] = [
       { path: '/sign-in', element: <SignInPage /> },
       { path: '/auth/callback', element: <AuthCallbackPage /> },
       { path: '/sign-up', element: <Navigate to="/sign-in" replace /> },
+      {
+        element: <RequireSession />,
+        children: [
+          {
+            path: '/profile',
+            element: (
+              <PlaceholderPage
+                title="Profile"
+                message="Your profile is not built yet. Check back soon."
+              />
+            ),
+          },
+        ],
+      },
+      {
+        element: <RequireAdmin fallback={<NotFound />} />,
+        children: [
+          {
+            path: '/admin/*',
+            element: (
+              <PlaceholderPage
+                title="Admin"
+                message="Admin tools are not built yet. Check back soon."
+              />
+            ),
+          },
+        ],
+      },
       { path: '*', element: <NotFound /> },
     ],
   },
