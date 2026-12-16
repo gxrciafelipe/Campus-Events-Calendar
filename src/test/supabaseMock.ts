@@ -12,6 +12,14 @@ export interface SupabaseMockOptions {
   initialSession?: Session | null;
   /** What `from(table).select().eq().single()` resolves with, per table. */
   tables?: Record<string, QueryResult>;
+  /** What `from(table).update(values).eq()` resolves with. Defaults to success. */
+  updates?: Record<string, QueryResult>;
+  /** Errors returned by the auth calls. Each defaults to success. */
+  authErrors?: {
+    signInWithOAuth?: { message: string };
+    signOut?: { message: string };
+    updateUser?: { message: string };
+  };
 }
 
 export function makeUser(overrides: Partial<User> = {}): User {
@@ -41,6 +49,19 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
   const unsubscribe = vi.fn();
   const fromCalls: string[] = [];
   const eqCalls: Array<[string, unknown]> = [];
+  const updateCalls: Array<[string, unknown]> = [];
+
+  const signInWithOAuth = vi
+    .fn<(credentials: unknown) => Promise<{ data: object; error: { message: string } | null }>>()
+    .mockImplementation(() =>
+      Promise.resolve({ data: {}, error: options.authErrors?.signInWithOAuth ?? null }),
+    );
+  const signOut = vi.fn(() => Promise.resolve({ error: options.authErrors?.signOut ?? null }));
+  const updateUser = vi
+    .fn<(attributes: unknown) => Promise<{ data: object; error: { message: string } | null }>>()
+    .mockImplementation(() =>
+      Promise.resolve({ data: {}, error: options.authErrors?.updateUser ?? null }),
+    );
 
   const onAuthStateChange = vi.fn(
     (callback: (event: AuthChangeEvent, session: Session | null) => void) => {
@@ -72,11 +93,24 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
         return builder;
       },
       single: () => Promise.resolve(result),
+      update: (values: unknown) => {
+        updateCalls.push([table, values]);
+        const updateResult = options.updates?.[table] ?? { data: null, error: null };
+        return {
+          eq: (column: string, value: unknown) => {
+            eqCalls.push([column, value]);
+            return Promise.resolve(updateResult);
+          },
+        };
+      },
     };
     return builder;
   });
 
-  const client = { auth: { onAuthStateChange }, from } as unknown as AppSupabaseClient;
+  const client = {
+    auth: { onAuthStateChange, signInWithOAuth, signOut, updateUser },
+    from,
+  } as unknown as AppSupabaseClient;
 
   return {
     client,
@@ -84,6 +118,10 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
     unsubscribe,
     fromCalls,
     eqCalls,
+    updateCalls,
+    signInWithOAuth,
+    signOut,
+    updateUser,
     /** Simulates a later auth event, such as signing in or out. */
     emit(event: AuthChangeEvent, session: Session | null) {
       listeners.forEach((listener) => listener(event, session));

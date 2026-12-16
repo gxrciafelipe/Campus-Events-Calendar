@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { APP_NAME, CONTACT_EMAIL, INDEPENDENCE_NOTICE } from '../lib/config';
+import { renderWithProviders } from '../test/renderWithProviders';
 import { routes } from './router';
 
 function renderAt(path: string) {
@@ -82,5 +83,39 @@ describe('app shell', () => {
   it('offers a way back to the calendar from the not-found page', () => {
     renderAt('/no-such-page');
     expect(screen.getByRole('link', { name: 'Back to the calendar' })).toHaveAttribute('href', '/');
+  });
+});
+
+describe('auth routes', () => {
+  function renderWithSession(path: string) {
+    const router = createMemoryRouter(routes, { initialEntries: [path] });
+    return renderWithProviders(<RouterProvider router={router} />, {
+      supabase: { initialSession: null },
+    });
+  }
+
+  it('shows the Google sign-in page at /sign-in', async () => {
+    renderWithSession('/sign-in');
+    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeInTheDocument();
+  });
+
+  it('redirects /sign-up to /sign-in', async () => {
+    renderWithSession('/sign-up');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeInTheDocument();
+  });
+
+  it('has a route for the Google callback', async () => {
+    renderWithSession('/auth/callback');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
+  it('sends the header Sign in link back to the page it was clicked on', async () => {
+    window.sessionStorage.clear();
+    const { mock } = renderWithSession('/about');
+    fireEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Sign in' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue with Google' }));
+    await waitFor(() => expect(mock.signInWithOAuth).toHaveBeenCalled());
+    expect(window.sessionStorage.getItem('auth:return-to')).toBe('/about');
   });
 });
