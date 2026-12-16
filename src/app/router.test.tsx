@@ -91,6 +91,19 @@ describe('app shell', () => {
   });
 });
 
+describe('calendar routes', () => {
+  it('shows the month view at /month/:ym', async () => {
+    const router = createMemoryRouter(routes, { initialEntries: ['/month/2026-03'] });
+    renderWithProviders(<RouterProvider router={router} />, {
+      supabase: { initialSession: null, tables: { events: { data: [], error: null } } },
+    });
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'March 2026' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('grid', { name: 'March 2026' })).toBeInTheDocument();
+  });
+});
+
 describe('auth routes', () => {
   function renderWithSession(path: string) {
     const router = createMemoryRouter(routes, { initialEntries: [path] });
