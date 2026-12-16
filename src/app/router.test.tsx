@@ -65,6 +65,13 @@ describe('app shell', () => {
     ).toBeInTheDocument();
   });
 
+  it('routes /day/:ymd to the day view', () => {
+    renderAt('/day/2026-03-10');
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Tuesday, March 10, 2026' }),
+    ).toBeInTheDocument();
+  });
+
   it('About states the independence wording from config and a contact address', () => {
     renderAt('/about');
     const main = screen.getByRole('main');

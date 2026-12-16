@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { EmptyState, ErrorState } from '../../components/ui';
 import {
+  formatLongDate,
   formatMonthTitle,
   groupEventsByDay,
   isTodayKey,
@@ -12,24 +13,13 @@ import {
 import type { DayKey } from '../../lib/dates';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useEventsInRange } from '../events';
-import type { EventsQueryError } from '../events';
+import { AgendaList } from './AgendaList';
+import { eventsErrorMessage } from './eventsErrorMessage';
 import { MonthGrid } from './MonthGrid';
 import { MonthSkeleton } from './MonthSkeleton';
-import { SelectedDayList } from './SelectedDayList';
 
 const WIDE_SCREEN = '(min-width: 768px)';
 const SELECTED_DAY_PARAM = 'day';
-
-function errorMessage(error: EventsQueryError): string {
-  switch (error.kind) {
-    case 'network':
-      return "Couldn't load events. Check your connection and try again.";
-    case 'permission':
-      return "You don't have access to these events.";
-    default:
-      return "Couldn't load events.";
-  }
-}
 
 export function MonthView() {
   const { ym } = useParams();
@@ -75,17 +65,21 @@ export function MonthView() {
           />
           {monthIsEmpty ? <EmptyState message="No events this month" /> : null}
           {!wide && selectedKey !== null ? (
-            <SelectedDayList
-              dayKey={selectedKey}
-              events={eventsByDay.get(selectedKey) ?? []}
-              goingIds={goingIds}
-              now={now}
-            />
+            <section aria-labelledby="selected-day-heading" className="mt-6 flex flex-col gap-2">
+              <h2 id="selected-day-heading" className="text-section font-semibold">
+                {formatLongDate(selectedKey)}
+              </h2>
+              <AgendaList
+                events={eventsByDay.get(selectedKey) ?? []}
+                goingIds={goingIds}
+                now={now}
+              />
+            </section>
           ) : null}
         </>
       ) : query.isError ? (
         <ErrorState
-          message={errorMessage(query.error)}
+          message={eventsErrorMessage(query.error)}
           onRetry={() => {
             void query.refetch();
           }}
