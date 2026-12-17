@@ -3,7 +3,6 @@ import { useParams, useSearchParams } from 'react-router';
 import { EmptyState, ErrorState } from '../../components/ui';
 import {
   formatLongDate,
-  formatMonthTitle,
   groupEventsByDay,
   isTodayKey,
   isValidDayKey,
@@ -17,9 +16,9 @@ import { AgendaList } from './AgendaList';
 import { eventsErrorMessage } from './eventsErrorMessage';
 import { MonthGrid } from './MonthGrid';
 import { MonthSkeleton } from './MonthSkeleton';
+import { SELECTED_DAY_PARAM } from './useCalendarRoute';
 
 const WIDE_SCREEN = '(min-width: 768px)';
-const SELECTED_DAY_PARAM = 'day';
 
 export function MonthView() {
   const { ym } = useParams();
@@ -51,7 +50,6 @@ export function MonthView() {
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
-      <h1 className="text-section font-semibold md:text-month">{formatMonthTitle(monthKey)}</h1>
       {query.data ? (
         <>
           <MonthGrid

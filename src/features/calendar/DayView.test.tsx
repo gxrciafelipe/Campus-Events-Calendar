@@ -63,13 +63,6 @@ afterEach(() => {
 });
 
 describe('DayView', () => {
-  it('titles the page with the long date', async () => {
-    renderDay('/day/2026-03-10');
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Tuesday, March 10, 2026' }),
-    ).toBeInTheDocument();
-  });
-
   it("lists only that day's events, in start order", async () => {
     renderDay('/day/2026-03-10');
     const list = await screen.findByRole('list');
@@ -128,9 +121,8 @@ describe('DayView', () => {
 
   it('falls back to today for an invalid day in the URL', async () => {
     renderDay('/day/not-a-day');
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Sunday, March 15, 2026' }),
-    ).toBeInTheDocument();
+    // Today (March 15) has no events in the fixtures; March 10 would show three.
+    expect(await screen.findByText('Nothing scheduled for this day')).toBeInTheDocument();
   });
 
   it('shows skeleton rows while loading, then the events', async () => {

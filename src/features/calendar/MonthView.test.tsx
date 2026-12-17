@@ -132,12 +132,10 @@ describe('MonthView grid', () => {
     expect(within(grid).getAllByRole('gridcell')).toHaveLength(weeks * 7);
   });
 
-  it('titles the page with the month and starts the week on Sunday', async () => {
+  it('labels the grid with the month and starts the week on Sunday', async () => {
     stubViewport(true);
     renderMonth('/month/2026-03');
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'March 2026' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('grid', { name: 'March 2026' })).toBeInTheDocument();
     const headers = (await screen.findAllByRole('columnheader')).map(
       (header) => header.textContent,
     );
@@ -147,9 +145,7 @@ describe('MonthView grid', () => {
   it('falls back to the current month for an invalid month in the URL', async () => {
     stubViewport(true);
     renderMonth('/month/not-a-month');
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'March 2026' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('grid', { name: 'March 2026' })).toBeInTheDocument();
   });
 
   it('names each day with its date and event count', async () => {
