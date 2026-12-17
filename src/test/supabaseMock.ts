@@ -12,6 +12,8 @@ export interface SupabaseMockOptions {
   initialSession?: Session | null;
   /** What `from(table).select()...` resolves with (via `single`, `maybeSingle` or awaiting it), per table. */
   tables?: Record<string, QueryResult>;
+  /** What `single` and `maybeSingle` resolve with, per table, when a single row differs from the list in `tables`. */
+  rows?: Record<string, QueryResult>;
   /** What `from(table).update(values).eq()` resolves with. Defaults to success. */
   updates?: Record<string, QueryResult>;
   /** Errors returned by the auth calls. Each defaults to success. */
@@ -104,8 +106,8 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
         eqCalls.push([column, value]);
         return builder;
       },
-      single: () => Promise.resolve(result),
-      maybeSingle: () => Promise.resolve(result),
+      single: () => Promise.resolve(options.rows?.[table] ?? result),
+      maybeSingle: () => Promise.resolve(options.rows?.[table] ?? result),
       // Lets a list query be awaited directly, like the real filter builder.
       then: (
         onFulfilled: (value: QueryResult) => unknown,
@@ -125,8 +127,18 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
     return builder;
   });
 
+  /** Public URLs the way the storage client builds them: `<origin>/storage/v1/object/public/<bucket>/<path>`. */
+  const storage = {
+    from: (bucket: string) => ({
+      getPublicUrl: (path: string) => ({
+        data: { publicUrl: `https://storage.example.test/object/public/${bucket}/${path}` },
+      }),
+    }),
+  };
+
   const client = {
     auth: { onAuthStateChange, signInWithOAuth, signOut, updateUser },
+    storage,
     from,
   } as unknown as AppSupabaseClient;
 

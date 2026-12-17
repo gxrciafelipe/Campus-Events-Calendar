@@ -122,6 +122,13 @@ export function useEvent(id: string | undefined) {
   });
 }
 
+/** The public URL of a flyer in the `flyers` bucket, or null when the event has none. */
+export function useFlyerUrl(path: string | null): string | null {
+  const client = useSupabase();
+  if (path === null) return null;
+  return client.storage.from('flyers').getPublicUrl(path).data.publicUrl;
+}
+
 type IdleHandle = { cancel: () => void };
 
 /** Runs `task` when the browser is idle, falling back to a short timeout where that is unsupported. */

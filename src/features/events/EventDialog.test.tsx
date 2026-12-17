@@ -1,0 +1,283 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { makeEventDetail } from '../../test/eventFixtures';
+import { renderWithProviders } from '../../test/renderWithProviders';
+import { EventDialog } from './EventDialog';
+
+const makeDetail = makeEventDetail;
+
+function renderDialog(
+  detail: unknown,
+  {
+    error = null,
+    onClose = vi.fn(),
+  }: { error?: { message: string } | null; onClose?: () => void } = {},
+) {
+  return {
+    onClose,
+    ...renderWithProviders(<EventDialog id="e1" onClose={onClose} />, {
+      supabase: { initialSession: null, tables: { events: { data: detail, error } } },
+    }),
+  };
+}
+
+function follows(first: Element, second: Element) {
+  return Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+}
+
+describe('EventDialog', () => {
+  it('shows a skeleton while the event loads', () => {
+    renderDialog(makeDetail());
+
+    const dialog = screen.getByRole('dialog', { name: 'Loading event' });
+    expect(dialog.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(screen.queryByText('Movie night')).not.toBeInTheDocument();
+  });
+
+  it('is a labelled modal named after the event', async () => {
+    renderDialog(makeDetail());
+
+    expect(await screen.findByRole('dialog', { name: 'Movie night' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Movie night' })).toBeInTheDocument();
+  });
+
+  it('shows the content in order: flyer, title, organization, going slot, when, place, hosts, category, description, export slot', async () => {
+    renderDialog(makeDetail());
+    const dialog = await screen.findByRole('dialog', { name: 'Movie night' });
+
+    const parts = [
+      within(dialog).getByRole('img', { name: 'Flyer for Movie night' }),
+      within(dialog).getByRole('heading', { name: 'Movie night' }),
+      within(dialog).getByText('RA event'),
+      dialog.querySelector('[data-slot="going"]'),
+      within(dialog).getByText('When', { selector: 'dt' }),
+      within(dialog).getByText('Place', { selector: 'dt' }),
+      within(dialog).getByText('Hosts', { selector: 'dt' }),
+      within(dialog).getByText('Category', { selector: 'dt' }),
+      within(dialog).getByText(/Popcorn provided\./),
+      dialog.querySelector('[data-slot="export"]'),
+    ];
+
+    parts.forEach((part, index) => {
+      expect(part).not.toBeNull();
+      const next = parts[index + 1];
+      if (part && next) expect(follows(part, next)).toBe(true);
+    });
+  });
+
+  it('formats the date, time, place, hosts and category', async () => {
+    renderDialog(makeDetail());
+    const dialog = await screen.findByRole('dialog', { name: 'Movie night' });
+
+    expect(within(dialog).getByText('Tuesday, March 10, 2026')).toBeInTheDocument();
+    expect(within(dialog).getByText('10:00 AM – 11:30 AM')).toBeInTheDocument();
+    expect(within(dialog).getByText('Student Center')).toBeInTheDocument();
+    expect(within(dialog).getByText('Ada Lovelace, Grace Hopper')).toBeInTheDocument();
+    expect(within(dialog).getByText('Social')).toBeInTheDocument();
+  });
+
+  it('leaves out place, hosts and description when the event has none', async () => {
+    renderDialog(makeDetail({ location: '', hosts: [], description: '' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Movie night' });
+
+    expect(within(dialog).queryByText('Place', { selector: 'dt' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('Hosts', { selector: 'dt' })).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Category', { selector: 'dt' })).toBeInTheDocument();
+  });
+
+  describe('flyer', () => {
+    it('reserves its aspect ratio, lazy-loads and has alt text from the title', async () => {
+      renderDialog(makeDetail());
+      const image = await screen.findByRole('img', { name: 'Flyer for Movie night' });
+
+      expect(image).toHaveAttribute('loading', 'lazy');
+      expect(image).toHaveAttribute('width', '800');
+      expect(image).toHaveAttribute('height', '1000');
+      expect(image).toHaveAttribute(
+        'src',
+        'https://storage.example.test/object/public/flyers/org-1/e1.webp',
+      );
+      expect(image.parentElement).toHaveStyle({ aspectRatio: '800 / 1000' });
+    });
+
+    it('fades in once it has loaded', async () => {
+      renderDialog(makeDetail());
+      const image = await screen.findByRole('img', { name: 'Flyer for Movie night' });
+      expect(image).toHaveClass('opacity-0');
+
+      fireEvent.load(image);
+
+      expect(image).toHaveClass('opacity-100');
+    });
+
+    it('shows no image and no placeholder for an event without a flyer', async () => {
+      renderDialog(makeDetail({ flyer_path: null, flyer_width: null, flyer_height: null }));
+      const dialog = await screen.findByRole('dialog', { name: 'Movie night' });
+
+      expect(within(dialog).queryByRole('img')).not.toBeInTheDocument();
+      expect(dialog.querySelector('img')).toBeNull();
+    });
+
+    it('drops the flyer if the image cannot be loaded', async () => {
+      renderDialog(makeDetail());
+      fireEvent.error(await screen.findByRole('img', { name: 'Flyer for Movie night' }));
+
+      expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('description', () => {
+    it('preserves line breaks', async () => {
+      renderDialog(makeDetail());
+      const description = await screen.findByText(/Popcorn provided\./);
+
+      expect(description).toHaveClass('whitespace-pre-wrap');
+      expect(description.textContent).toBe('Popcorn provided.\nBring a blanket.');
+    });
+
+    it('renders markup as text', async () => {
+      const markup = '<b>Free pizza</b> <img src=x onerror=alert(1)> <script>alert(2)</script>';
+      renderDialog(makeDetail({ description: markup }));
+      const dialog = await screen.findByRole('dialog', { name: 'Movie night' });
+
+      expect(within(dialog).getByText(markup)).toBeInTheDocument();
+      expect(dialog.querySelector('b, script')).toBeNull();
+      expect(within(dialog).getAllByRole('img')).toHaveLength(1);
+    });
+  });
+
+  it('says so at the top when the event is cancelled', async () => {
+    renderDialog(makeDetail({ status: 'cancelled' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Movie night' });
+
+    const notice = within(dialog).getByText('This event was cancelled');
+    expect(follows(notice, within(dialog).getByRole('heading', { name: 'Movie night' }))).toBe(
+      true,
+    );
+    expect(follows(notice, within(dialog).getByRole('img', { name: /Flyer/ }))).toBe(true);
+    expect(within(dialog).getByRole('heading', { name: 'Movie night' })).toHaveClass(
+      'line-through',
+    );
+  });
+
+  it('does not mention cancellation for a published event', async () => {
+    renderDialog(makeDetail());
+    await screen.findByRole('dialog', { name: 'Movie night' });
+
+    expect(screen.queryByText(/cancelled/i)).not.toBeInTheDocument();
+  });
+
+  describe('not found', () => {
+    it('says the event does not exist when no row is visible', async () => {
+      const { onClose } = renderDialog(null);
+
+      expect(
+        await screen.findByText("This event doesn't exist or was removed"),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Event not found' })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Back to calendar' }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('error', () => {
+    it('shows what failed with a Retry that loads the event again', async () => {
+      const { mock } = renderDialog(null, { error: { message: 'boom' } });
+
+      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load this event.");
+      expect(screen.getByRole('dialog', { name: "Couldn't load event" })).toBeInTheDocument();
+
+      expect(mock.fromCalls).toEqual(['events']);
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+      await waitFor(() => {
+        expect(mock.fromCalls).toEqual(['events', 'events']);
+      });
+    });
+
+    it('suggests checking the connection when the network is down', async () => {
+      renderDialog(null, { error: { message: 'Failed to fetch' } });
+
+      expect(await screen.findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent(
+        'Check your connection',
+      );
+    });
+  });
+
+  describe('closing', () => {
+    it('closes on Esc', async () => {
+      const { onClose } = renderDialog(makeDetail());
+      await screen.findByRole('dialog', { name: 'Movie night' });
+
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes from the close button', async () => {
+      const { onClose } = renderDialog(makeDetail());
+      await screen.findByRole('dialog', { name: 'Movie night' });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes when the backdrop is pressed', async () => {
+      const { onClose } = renderDialog(makeDetail());
+      await screen.findByRole('dialog', { name: 'Movie night' });
+      const backdrop = document.body.querySelector('[data-state="open"].fixed.inset-0');
+      expect(backdrop).not.toBeNull();
+
+      // Radix starts listening for outside presses on the next tick.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+      if (backdrop) {
+        fireEvent.pointerDown(backdrop);
+        fireEvent.pointerUp(backdrop);
+        fireEvent.click(backdrop);
+      }
+
+      await waitFor(() => {
+        expect(onClose).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('returns focus to the element that opened it', async () => {
+      function Host() {
+        const [open, setOpen] = useState(false);
+        return (
+          <>
+            <button type="button" onClick={() => setOpen(true)}>
+              Open event
+            </button>
+            {open ? (
+              <EventDialog
+                id="e1"
+                onClose={() => {
+                  setOpen(false);
+                }}
+              />
+            ) : null}
+          </>
+        );
+      }
+      renderWithProviders(<Host />, {
+        supabase: { initialSession: null, tables: { events: { data: makeDetail(), error: null } } },
+      });
+      const opener = screen.getByRole('button', { name: 'Open event' });
+      opener.focus();
+      fireEvent.click(opener);
+      await screen.findByRole('dialog', { name: 'Movie night' });
+      expect(opener).not.toHaveFocus();
+
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(opener).toHaveFocus();
+      });
+    });
+  });
+});
