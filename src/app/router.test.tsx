@@ -19,7 +19,7 @@ describe('app shell', () => {
   });
 
   describe.each([
-    ['/', 'Events calendar'],
+    ['/month/2026-03', 'March 2026'],
     ['/about', `About ${APP_NAME}`],
     ['/privacy', 'Privacy'],
     ['/no-such-page', 'Page not found'],
@@ -41,12 +41,12 @@ describe('app shell', () => {
     });
 
     it('has a header with only the app name and an account entry point, and no images', async () => {
-      const { container } = renderAt(path);
+      renderAt(path);
       const header = screen.getByRole('banner');
       await within(header).findByRole('link', { name: 'Sign in' });
       const links = within(header).getAllByRole('link');
       expect(links.map((link) => link.textContent)).toEqual([APP_NAME, 'Sign in']);
-      expect(container.querySelector('img, svg, picture')).toBeNull();
+      expect(header.querySelector('img, svg, picture')).toBeNull();
     });
   });
 
@@ -70,6 +70,12 @@ describe('app shell', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Tuesday, March 10, 2026' }),
     ).toBeInTheDocument();
+  });
+
+  it('redirects / to the current month', () => {
+    const router = createMemoryRouter(routes, { initialEntries: ['/'] });
+    renderWithProviders(<RouterProvider router={router} />, { supabase: { initialSession: null } });
+    expect(router.state.location.pathname).toMatch(/^\/month\/\d{4}-\d{2}$/);
   });
 
   it('About states the independence wording from config and a contact address', () => {

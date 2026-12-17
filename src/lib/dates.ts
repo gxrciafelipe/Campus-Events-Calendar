@@ -256,6 +256,24 @@ export function formatMonthTitle(value: Date | DayKey | MonthKey): string {
   return format(instant, 'MMMM yyyy', { in: zone });
 }
 
+/**
+ * The Sunday-to-Saturday week containing `key`, as a title:
+ * "March 8 – 14, 2026", "March 29 – April 4, 2026" or "December 28, 2025 – January 3, 2026".
+ */
+export function formatWeekTitle(key: DayKey): string {
+  const first = startOfWeekKey(key);
+  const last = addDays(first, 6);
+  const firstAt = startOfDayInstant(first);
+  const lastAt = startOfDayInstant(last);
+  if (first.slice(0, 4) !== last.slice(0, 4)) {
+    return `${format(firstAt, 'MMMM d, yyyy', { in: zone })} – ${format(lastAt, 'MMMM d, yyyy', { in: zone })}`;
+  }
+  if (first.slice(0, 7) !== last.slice(0, 7)) {
+    return `${format(firstAt, 'MMMM d', { in: zone })} – ${format(lastAt, 'MMMM d, yyyy', { in: zone })}`;
+  }
+  return `${format(firstAt, 'MMMM d', { in: zone })} – ${format(lastAt, 'd, yyyy', { in: zone })}`;
+}
+
 /** "Sat" for a day key, used in grid headers and agenda rows. */
 export function formatWeekdayShort(key: DayKey): string {
   return format(startOfDayInstant(key), 'EEE', { in: zone });

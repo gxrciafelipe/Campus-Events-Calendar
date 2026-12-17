@@ -11,6 +11,7 @@ import {
   formatMonthTitle,
   formatTime,
   formatTimeRange,
+  formatWeekTitle,
   formatWeekdayShort,
   groupEventsByDay,
   isSameDay,
@@ -308,6 +309,16 @@ describe('formatting', () => {
     [new Date('2025-04-01T02:00:00Z'), 'March 2025'],
   ])('formatMonthTitle(%s) = %s', (value, expected) => {
     expect(formatMonthTitle(value)).toBe(expected);
+  });
+
+  it.each([
+    ['2026-03-10', 'March 8 – 14, 2026'],
+    ['2026-03-08', 'March 8 – 14, 2026'],
+    ['2026-03-14', 'March 8 – 14, 2026'],
+    ['2026-03-31', 'March 29 – April 4, 2026'],
+    ['2025-12-31', 'December 28, 2025 – January 3, 2026'],
+  ])('formatWeekTitle(%s) = %s', (key, expected) => {
+    expect(formatWeekTitle(key)).toBe(expected);
   });
 
   it('formats weekday and day number helpers', () => {

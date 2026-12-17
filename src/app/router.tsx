@@ -3,8 +3,13 @@ import type { RouteObject } from 'react-router';
 import { AboutPage } from '../features/about/AboutPage';
 import { PrivacyPage } from '../features/about/PrivacyPage';
 import { AuthCallbackPage, RequireAdmin, RequireSession, SignInPage } from '../features/auth';
-import { DayView, MonthView, WeekView } from '../features/calendar';
-import { CalendarPlaceholder } from './CalendarPlaceholder';
+import {
+  CalendarLayout,
+  CurrentMonthRedirect,
+  DayView,
+  MonthView,
+  WeekView,
+} from '../features/calendar';
 import { Layout } from './Layout';
 import { NotFound } from './NotFound';
 import { PlaceholderPage } from './PlaceholderPage';
@@ -13,10 +18,15 @@ export const routes: RouteObject[] = [
   {
     element: <Layout />,
     children: [
-      { path: '/', element: <CalendarPlaceholder /> },
-      { path: '/month/:ym', element: <MonthView /> },
-      { path: '/week/:ymd', element: <WeekView /> },
-      { path: '/day/:ymd', element: <DayView /> },
+      { path: '/', element: <CurrentMonthRedirect /> },
+      {
+        element: <CalendarLayout />,
+        children: [
+          { path: '/month/:ym', element: <MonthView /> },
+          { path: '/week/:ymd', element: <WeekView /> },
+          { path: '/day/:ymd', element: <DayView /> },
+        ],
+      },
       { path: '/about', element: <AboutPage /> },
       { path: '/privacy', element: <PrivacyPage /> },
       { path: '/sign-in', element: <SignInPage /> },
