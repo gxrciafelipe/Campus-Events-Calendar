@@ -7,6 +7,13 @@ export interface QueryResult {
   error: { message: string; code?: string } | null;
 }
 
+export type WriteResult = QueryResult | (() => Promise<QueryResult>);
+
+function settle(result: WriteResult | undefined): Promise<QueryResult> {
+  const value = result ?? { data: null, error: null };
+  return typeof value === 'function' ? value() : Promise.resolve(value);
+}
+
 export interface SupabaseMockOptions {
   /** `undefined`: no auth event yet (loading). `null`: signed out. A session: signed in. */
   initialSession?: Session | null;
@@ -16,6 +23,10 @@ export interface SupabaseMockOptions {
   rows?: Record<string, QueryResult>;
   /** What `from(table).update(values).eq()` resolves with. Defaults to success. */
   updates?: Record<string, QueryResult>;
+  /** What `from(table).insert(values)` resolves with. Defaults to success. A function lets a test hold the write open. */
+  inserts?: Record<string, WriteResult>;
+  /** What `from(table).delete().eq()...` resolves with. Same shape as `inserts`. */
+  deletes?: Record<string, WriteResult>;
   /** Errors returned by the auth calls. Each defaults to success. */
   authErrors?: {
     signInWithOAuth?: { message: string };
@@ -52,6 +63,8 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
   const fromCalls: string[] = [];
   const eqCalls: Array<[string, unknown]> = [];
   const updateCalls: Array<[string, unknown]> = [];
+  const insertCalls: Array<[string, unknown]> = [];
+  const deleteCalls: Array<{ table: string; filters: Array<[string, unknown]> }> = [];
   /** Every `select`, `lt`, `gt`, `order` and `in` call, in order, tagged with its table. */
   const queryCalls: Array<{ table: string; method: string; args: unknown[] }> = [];
 
@@ -113,6 +126,25 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
         onFulfilled: (value: QueryResult) => unknown,
         onRejected?: (reason: unknown) => unknown,
       ) => Promise.resolve(result).then(onFulfilled, onRejected),
+      insert: (values: unknown) => {
+        insertCalls.push([table, values]);
+        return settle(options.inserts?.[table]);
+      },
+      delete: () => {
+        const filters: Array<[string, unknown]> = [];
+        deleteCalls.push({ table, filters });
+        const chain = {
+          eq: (column: string, value: unknown) => {
+            filters.push([column, value]);
+            return chain;
+          },
+          then: (
+            onFulfilled: (value: QueryResult) => unknown,
+            onRejected?: (reason: unknown) => unknown,
+          ) => settle(options.deletes?.[table]).then(onFulfilled, onRejected),
+        };
+        return chain;
+      },
       update: (values: unknown) => {
         updateCalls.push([table, values]);
         const updateResult = options.updates?.[table] ?? { data: null, error: null };
@@ -149,6 +181,8 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
     fromCalls,
     eqCalls,
     updateCalls,
+    insertCalls,
+    deleteCalls,
     queryCalls,
     signInWithOAuth,
     signOut,

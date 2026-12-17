@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { makeEventDetail } from '../../test/eventFixtures';
 import { renderWithProviders } from '../../test/renderWithProviders';
@@ -16,9 +17,14 @@ function renderDialog(
 ) {
   return {
     onClose,
-    ...renderWithProviders(<EventDialog id="e1" onClose={onClose} />, {
-      supabase: { initialSession: null, tables: { events: { data: detail, error } } },
-    }),
+    ...renderWithProviders(
+      <MemoryRouter>
+        <EventDialog id="e1" onClose={onClose} />
+      </MemoryRouter>,
+      {
+        supabase: { initialSession: null, tables: { events: { data: detail, error } } },
+      },
+    ),
   };
 }
 
@@ -263,9 +269,17 @@ describe('EventDialog', () => {
           </>
         );
       }
-      renderWithProviders(<Host />, {
-        supabase: { initialSession: null, tables: { events: { data: makeDetail(), error: null } } },
-      });
+      renderWithProviders(
+        <MemoryRouter>
+          <Host />
+        </MemoryRouter>,
+        {
+          supabase: {
+            initialSession: null,
+            tables: { events: { data: makeDetail(), error: null } },
+          },
+        },
+      );
       const opener = screen.getByRole('button', { name: 'Open event' });
       opener.focus();
       fireEvent.click(opener);

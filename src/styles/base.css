@@ -146,6 +146,8 @@
   --animate-fade-in: fade-in 180ms ease-out;
   --animate-dialog-in: dialog-in 180ms ease-out;
   --animate-sheet-in: sheet-in 180ms ease-out;
+  /* A changed attendee count fades in over 120ms. */
+  --animate-count-in: fade-in 120ms ease-out;
 
   @keyframes fade-in {
     from {
