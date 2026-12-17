@@ -19,7 +19,11 @@ export const queryKeys = {
       range.start.toISOString(),
       range.end.toISOString(),
     ] as const,
+  /** Every range cached for one viewer: the prefix `range` keys start with. */
+  ranges: (userId: string | null) => ['events', 'range', userId ?? ANONYMOUS] as const,
   detail: (id: string) => ['events', 'detail', id] as const,
+  /** Whether one user is going to one event. */
+  going: (userId: string, eventId: string) => ['events', 'going', userId, eventId] as const,
 };
 
 /** Keep in step with `EventListItem`. */
@@ -119,6 +123,29 @@ export function useEvent(id: string | undefined) {
     enabled: id !== undefined && id !== '',
     retry: retryNetworkOnce,
     queryFn: () => fetchEvent(client, id ?? ''),
+  });
+}
+
+/** Whether the signed-in user is going to the event. Disabled while signed out. */
+export function useIsGoing(eventId: string) {
+  const client = useSupabase();
+  const userId = useUserId() ?? null;
+
+  return useQuery<boolean, EventsQueryError>({
+    queryKey: queryKeys.going(userId ?? ANONYMOUS, eventId),
+    enabled: userId !== null,
+    retry: retryNetworkOnce,
+    queryFn: async () => {
+      if (userId === null) return false;
+      const { error, data } = await client
+        .from('rsvps')
+        .select('event_id')
+        .eq('event_id', eventId)
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (error) throw toEventsQueryError(error);
+      return data !== null;
+    },
   });
 }
 

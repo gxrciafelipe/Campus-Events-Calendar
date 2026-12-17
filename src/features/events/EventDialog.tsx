@@ -5,9 +5,11 @@ import type { ReactNode } from 'react';
 import { Button, ErrorState, Icon } from '../../components/ui';
 import { formatLongDate, formatTimeRange } from '../../lib/dates';
 import type { EventDetail } from './types';
+import { AttendeeCount } from './AttendeeCount';
 import { EventDialogSkeleton } from './EventDialogSkeleton';
 import { eventErrorMessage } from './eventErrorMessage';
 import { Flyer } from './Flyer';
+import { GoingButton } from './GoingButton';
 import { OrgLabel } from './OrgLabel';
 import { useEvent, useFlyerUrl } from './queries';
 
@@ -147,8 +149,10 @@ function EventDetails({ event }: { event: EventDetail }) {
             <OrgLabel organization={event.organization} />
           </div>
         </div>
-        {/* T23 renders the going button and attendee count here. */}
-        <div data-slot="going" className="empty:hidden" />
+        <div data-slot="going" className="flex flex-col gap-2">
+          <GoingButton event={event} />
+          <AttendeeCount count={event.going_count} />
+        </div>
         <dl className="m-0 flex flex-col gap-3">
           <DetailRow icon={CalendarDays} label="When">
             <time dateTime={event.starts_at}>{formatLongDate(start)}</time>
