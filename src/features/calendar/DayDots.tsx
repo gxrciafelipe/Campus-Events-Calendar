@@ -1,5 +1,5 @@
 import type { EventListItem } from '../events';
-import { orgColorClasses } from './orgColors';
+import { orgColorClasses } from '../events';
 
 const MAX_DOTS = 3;
 

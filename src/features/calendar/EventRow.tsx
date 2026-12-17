@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { formatTimeRange } from '../../lib/dates';
 import type { EventListItem } from '../events';
 import { GoingMarker } from './GoingMarker';
-import { orgColorClasses } from './orgColors';
+import { orgColorClasses } from '../events';
 
 interface EventRowProps {
   event: EventListItem;

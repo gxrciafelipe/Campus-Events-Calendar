@@ -3,13 +3,7 @@ import type { RouteObject } from 'react-router';
 import { AboutPage } from '../features/about/AboutPage';
 import { PrivacyPage } from '../features/about/PrivacyPage';
 import { AuthCallbackPage, RequireAdmin, RequireSession, SignInPage } from '../features/auth';
-import {
-  CalendarLayout,
-  CurrentMonthRedirect,
-  DayView,
-  MonthView,
-  WeekView,
-} from '../features/calendar';
+import { CalendarLayout, CurrentMonthRedirect, EventDialogRoute } from '../features/calendar';
 import { Layout } from './Layout';
 import { NotFound } from './NotFound';
 import { PlaceholderPage } from './PlaceholderPage';
@@ -22,9 +16,11 @@ export const routes: RouteObject[] = [
       {
         element: <CalendarLayout />,
         children: [
-          { path: '/month/:ym', element: <MonthView /> },
-          { path: '/week/:ymd', element: <WeekView /> },
-          { path: '/day/:ymd', element: <DayView /> },
+          // The layout renders these views itself, so the event dialog can sit over them.
+          { path: '/month/:ym' },
+          { path: '/week/:ymd' },
+          { path: '/day/:ymd' },
+          { path: '/event/:id', element: <EventDialogRoute /> },
         ],
       },
       { path: '/about', element: <AboutPage /> },
