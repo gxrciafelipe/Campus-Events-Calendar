@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { removeFlyerFolder } from '../../lib/flyers';
 import type { AppSupabaseClient } from '../../lib/supabase';
 import { useSupabase } from '../auth';
 import { eventQueryKeys } from '../events';
@@ -108,18 +109,45 @@ export function useUpdateOrganization() {
   });
 }
 
-/** Permanently deletes the organization; the database cascades to its memberships and events. */
+export interface DeletedOrganization {
+  /** False when the organization is gone but some of its flyer files could not be removed. */
+  flyersRemoved: boolean;
+}
+
+/**
+ * Permanently deletes the organization; the database cascades to its memberships and events. Its
+ * flyer files, the whole folder, go only after that succeeded, so a refused delete never costs an
+ * event its flyer. If the files cannot be removed the organization stays deleted and
+ * `flyersRemoved` is false.
+ */
 export function useDeleteOrganization() {
   const client = useSupabase();
   const refresh = useRefreshAfterWrite();
 
-  return useMutation<undefined, AdminQueryError, { id: string }>({
+  return useMutation<DeletedOrganization, AdminQueryError, { id: string }>({
     mutationFn: async ({ id }) => {
       const { error } = await client.from('organizations').delete().eq('id', id);
       if (error) throw toAdminQueryError(error);
-      return undefined;
+      try {
+        await removeFlyerFolder(client, id);
+        return { flyersRemoved: true };
+      } catch {
+        return { flyersRemoved: false };
+      }
     },
     onSuccess: refresh,
+  });
+}
+
+/** Tries again to remove the files of an organization that is already deleted. */
+export function useRemoveOrganizationFlyers() {
+  const client = useSupabase();
+
+  return useMutation<undefined, Error, { id: string }>({
+    mutationFn: async ({ id }) => {
+      await removeFlyerFolder(client, id);
+      return undefined;
+    },
   });
 }
 

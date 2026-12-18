@@ -2,6 +2,8 @@ import type { AppSupabaseClient } from '../../../lib/supabase';
 import { toEventsQueryError } from '../types';
 import type { EventsErrorKind } from '../types';
 import type { EventContent } from './eventSchema';
+import { applyFlyerChange } from './flyerChange';
+import type { FlyerChange } from './flyerChange';
 
 /**
  * What the person asked for: keep a draft a draft, publish it, or save whatever the event is
@@ -15,10 +17,12 @@ export interface SaveEventInput {
   content: EventContent;
   hostIds: string[];
   intent: SaveIntent;
+  /** What to do with the flyer once the event is saved. Leave out to keep it as it is. */
+  flyer?: FlyerChange;
 }
 
-/** Where a save stopped: writing the event, writing its hosts, or changing its status last. */
-export type SaveStage = 'event' | 'hosts' | 'status';
+/** Where a save stopped: writing the event, its hosts, its status, or last of all its flyer. */
+export type SaveStage = 'event' | 'hosts' | 'status' | 'flyer';
 
 /** A save that stopped midway. The fields say what the database holds now. */
 export class SaveEventError extends Error {
@@ -58,6 +62,8 @@ export function saveErrorMessage(error: SaveEventError): string {
         : "Saved the event's details, but couldn't save its hosts. Try again.";
     case 'status':
       return "Saved the event as a draft, but couldn't publish it. Try again.";
+    case 'flyer':
+      return "Saved the event, but couldn't save its flyer. Try again.";
   }
 }
 
@@ -123,7 +129,7 @@ export async function saveEvent(
   client: AppSupabaseClient,
   input: SaveEventInput,
 ): Promise<{ eventId: string }> {
-  const { eventId, content, hostIds, intent } = input;
+  const { eventId, content, hostIds, intent, flyer = { kind: 'keep' } } = input;
   let stage: SaveStage = 'event';
   let createdEventId: string | null = null;
   let savedAsDraft = false;
@@ -145,6 +151,12 @@ export async function saveEvent(
         stage = 'status';
         await setStatus(client, createdEventId, 'published');
       }
+      stage = 'flyer';
+      await applyFlyerChange(client, {
+        eventId: createdEventId,
+        organizationId: content.organization_id,
+        change: flyer,
+      });
       return { eventId: createdEventId };
     }
 
@@ -190,6 +202,12 @@ export async function saveEvent(
       stage = 'status';
       await setStatus(client, eventId, targetStatus);
     }
+    stage = 'flyer';
+    await applyFlyerChange(client, {
+      eventId,
+      organizationId: content.organization_id,
+      change: flyer,
+    });
     return { eventId };
   } catch (error) {
     throw new SaveEventError(

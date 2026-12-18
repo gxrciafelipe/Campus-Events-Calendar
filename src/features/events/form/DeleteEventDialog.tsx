@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
 import { Button, Field, ModalDialog } from '../../../components/ui';
-import { useDeleteEvent } from './useSaveEvent';
+import { FLYER_CLEANUP_MESSAGE } from '../../../lib/flyers';
+import { useDeleteEvent, useRefreshEvents, useRemoveEventFlyers } from './useSaveEvent';
 
 interface DeleteEventDialogProps {
-  event: { id: string; title: string };
-  /** Called after the event was deleted. */
+  event: { id: string; title: string; organization_id: string };
+  /** Called once the event is deleted and the person is done with this dialog. */
   onDeleted: () => void;
   onClose: () => void;
 }
@@ -12,12 +13,52 @@ interface DeleteEventDialogProps {
 /**
  * The second step of deleting for good: the Delete button stays off until the event's title is
  * typed out. The description points to cancelling as the gentler choice.
+ *
+ * If the event is deleted but its flyer files cannot be removed, the dialog stays open to say so
+ * and offer another try.
  */
 export function DeleteEventDialog({ event, onDeleted, onClose }: DeleteEventDialogProps) {
   const remove = useDeleteEvent();
+  const retry = useRemoveEventFlyers();
+  const refresh = useRefreshEvents();
   const [typed, setTyped] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const tryAgainRef = useRef<HTMLButtonElement>(null);
   const matches = typed.trim() === event.title;
+  const flyers = { id: event.id, organizationId: event.organization_id };
+
+  if (remove.data?.flyersRemoved === false) {
+    // The event is gone already, so leaving by any route finishes the job.
+    const finish = () => {
+      onDeleted();
+      void refresh();
+    };
+    return (
+      <ModalDialog
+        key="deleted"
+        role="alertdialog"
+        title={`${event.title} was deleted`}
+        initialFocus={tryAgainRef}
+        onClose={finish}
+      >
+        <p role="alert" className="m-0 text-body text-danger text-pretty">
+          {FLYER_CLEANUP_MESSAGE}
+        </p>
+        <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
+          <Button variant="secondary" onClick={finish}>
+            Close
+          </Button>
+          <Button
+            ref={tryAgainRef}
+            loading={retry.isPending}
+            onClick={() => retry.mutate(flyers, { onSuccess: finish })}
+          >
+            Try again
+          </Button>
+        </div>
+      </ModalDialog>
+    );
+  }
 
   return (
     <ModalDialog
@@ -33,7 +74,11 @@ export function DeleteEventDialog({ event, onDeleted, onClose }: DeleteEventDial
         onSubmit={(submitted) => {
           submitted.preventDefault();
           if (matches && !remove.isPending)
-            remove.mutate({ id: event.id }, { onSuccess: onDeleted });
+            remove.mutate(flyers, {
+              onSuccess: ({ flyersRemoved }) => {
+                if (flyersRemoved) onDeleted();
+              },
+            });
         }}
       >
         <Field

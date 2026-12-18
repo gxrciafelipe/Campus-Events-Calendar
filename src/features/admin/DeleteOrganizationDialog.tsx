@@ -1,7 +1,12 @@
 import { useRef } from 'react';
 import { Button } from '../../components/ui';
+import { FLYER_CLEANUP_MESSAGE } from '../../lib/flyers';
 import { AdminDialog } from './AdminDialog';
-import { useDeleteOrganization, useUpdateOrganization } from './queries';
+import {
+  useDeleteOrganization,
+  useRemoveOrganizationFlyers,
+  useUpdateOrganization,
+} from './queries';
 import type { AdminOrganization } from './types';
 
 interface DeleteOrganizationDialogProps {
@@ -12,12 +17,45 @@ interface DeleteOrganizationDialogProps {
 /**
  * The second step of deleting: the row's Delete button only opens this. Cancel has the initial
  * focus, so a stray Enter cannot delete. Archive is offered unless the organization already is.
+ *
+ * If the organization is deleted but its flyer files cannot be removed, the dialog stays open to
+ * say so and offer another try.
  */
 export function DeleteOrganizationDialog({ organization, onClose }: DeleteOrganizationDialogProps) {
   const remove = useDeleteOrganization();
   const archive = useUpdateOrganization();
+  const retry = useRemoveOrganizationFlyers();
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const tryAgainRef = useRef<HTMLButtonElement>(null);
   const busy = remove.isPending || archive.isPending;
+
+  if (remove.data?.flyersRemoved === false) {
+    return (
+      <AdminDialog
+        key="deleted"
+        role="alertdialog"
+        title={`${organization.name} was deleted`}
+        initialFocus={tryAgainRef}
+        onClose={onClose}
+      >
+        <p role="alert" className="m-0 text-body text-danger text-pretty">
+          {FLYER_CLEANUP_MESSAGE}
+        </p>
+        <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
+          <Button variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+          <Button
+            ref={tryAgainRef}
+            loading={retry.isPending}
+            onClick={() => retry.mutate({ id: organization.id }, { onSuccess: onClose })}
+          >
+            Try again
+          </Button>
+        </div>
+      </AdminDialog>
+    );
+  }
 
   return (
     <AdminDialog
@@ -60,7 +98,16 @@ export function DeleteOrganizationDialog({ organization, onClose }: DeleteOrgani
           variant="danger"
           disabled={busy && !remove.isPending}
           loading={remove.isPending}
-          onClick={() => remove.mutate({ id: organization.id }, { onSuccess: onClose })}
+          onClick={() =>
+            remove.mutate(
+              { id: organization.id },
+              {
+                onSuccess: ({ flyersRemoved }) => {
+                  if (flyersRemoved) onClose();
+                },
+              },
+            )
+          }
         >
           Delete
         </Button>
