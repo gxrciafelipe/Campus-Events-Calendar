@@ -3,7 +3,7 @@ import { LoaderCircle } from 'lucide-react';
 import type { ComponentPropsWithRef, MouseEvent } from 'react';
 import { Icon } from './Icon';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'quiet';
+export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger';
 
 type ButtonProps = Omit<ComponentPropsWithRef<'button'>, 'children'> & {
   children: string;
@@ -23,6 +23,9 @@ const VARIANTS: Record<ButtonVariant, string> = {
     'border border-line-strong bg-bg text-text hover:bg-bg-subtle active:opacity-80 disabled:hover:bg-bg',
   quiet:
     'bg-transparent text-primary hover:bg-bg-subtle active:opacity-80 disabled:hover:bg-transparent',
+  // Destructive confirmation: outlined in --danger so it never competes with the primary action.
+  danger:
+    'border border-danger bg-bg text-danger hover:bg-bg-subtle active:opacity-80 disabled:hover:bg-bg',
 };
 
 export function Button({

@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate } from 'react-router';
 import type { RouteObject } from 'react-router';
 import { AboutPage } from '../features/about/AboutPage';
 import { PrivacyPage } from '../features/about/PrivacyPage';
+import { AdminLayout, OrganizationsPage } from '../features/admin';
 import { AuthCallbackPage, RequireAdmin, RequireSession, SignInPage } from '../features/auth';
 import { CalendarLayout, CurrentMonthRedirect, EventDialogRoute } from '../features/calendar';
 import { Layout } from './Layout';
@@ -46,14 +47,14 @@ export const routes: RouteObject[] = [
         element: <RequireAdmin fallback={<NotFound />} />,
         children: [
           {
-            path: '/admin/*',
-            element: (
-              <PlaceholderPage
-                title="Admin"
-                message="Admin tools are not built yet. Check back soon."
-              />
-            ),
+            path: '/admin',
+            element: <AdminLayout />,
+            children: [
+              { index: true, element: <Navigate to="/admin/organizations" replace /> },
+              { path: 'organizations', element: <OrganizationsPage /> },
+            ],
           },
+          { path: '/admin/*', element: <NotFound /> },
         ],
       },
       { path: '*', element: <NotFound /> },
