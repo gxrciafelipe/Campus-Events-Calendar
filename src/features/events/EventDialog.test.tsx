@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeEventDetail } from '../../test/eventFixtures';
 import { renderWithProviders } from '../../test/renderWithProviders';
 import { makeSession, makeUser } from '../../test/supabaseMock';
@@ -74,6 +74,39 @@ describe('EventDialog', () => {
 
       expect(screen.queryByRole('link', { name: "See who's going" })).not.toBeInTheDocument();
       expect(mock.rpcCalls).toEqual([]);
+    });
+  });
+
+  describe('attendance request', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('comes after the Going button and is quieter, during the event', async () => {
+      // The fixture event runs 14:00 to 15:30 UTC on March 10, 2026.
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-10T14:30:00Z') });
+      const none = { data: null, error: null };
+      renderWithProviders(
+        <MemoryRouter>
+          <EventDialog id="e1" onClose={vi.fn()} />
+        </MemoryRouter>,
+        {
+          supabase: {
+            initialSession: makeSession(makeUser({ id: 'user-1' })),
+            tables: {
+              events: { data: makeDetail(), error: null },
+              rsvps: none,
+              attendance_requests: none,
+              attendance_verifications: none,
+            },
+          },
+        },
+      );
+
+      const request = await screen.findByRole('button', { name: 'I was there' });
+      const going = await screen.findByRole('button', { name: "I'm going" });
+      expect(follows(going, request)).toBe(true);
+      expect(request.className).not.toContain('bg-primary');
     });
   });
 

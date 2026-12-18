@@ -23,7 +23,39 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "attendance_verifications": {
+            "attendance_requests": {
+                  Row: {
+                    "created_at": string,"decided_at": string | null,"decided_by": string | null,"event_id": string,"status": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"event_id": string,"status"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"event_id"?: string,"status"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "attendance_requests_decided_by_fkey"
+      columns: ["decided_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "attendance_requests_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "attendance_requests_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"attendance_verifications": {
                   Row: {
                     "event_id": string,"user_id": string,"verified_at": string,"verified_by": string | null
                   }
@@ -285,7 +317,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "attendance_window":
+            "accept_attendance_request":
+{ Args: { "event_id": string,"user_id": string }; Returns: string
+                           },
+"attendance_window":
 { Args: { "event_id": string }; Returns: unknown
                            },
 "award_badges":
@@ -293,6 +328,17 @@ isOneToOne: false
                            },
 "can_manage_event":
 { Args: { "event_id": string }; Returns: boolean
+                           },
+"decide_attendance_request":
+{ Args: { "decision": string,"event_id": string,"user_id": string }; Returns: string
+                           },
+"decline_attendance_request":
+{ Args: { "event_id": string,"user_id": string }; Returns: string
+                           },
+"event_attendance_requests":
+{ Args: { "event_id": string }; Returns: {
+              "created_at": string,"display_name": string,"status": string,"user_id": string
+            }[]
                            },
 "event_attendees":
 { Args: { "event_id": string }; Returns: {

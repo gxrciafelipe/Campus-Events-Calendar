@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import type { ReactNode } from 'react';
 import { Button, ErrorState, Icon } from '../../components/ui';
 import { formatLongDate, formatTimeRange } from '../../lib/dates';
+import { RequestAttendance } from '../attendance';
 import type { EventDetail } from './types';
 import { AttendeeCount } from './AttendeeCount';
 import { EventDialogSkeleton } from './EventDialogSkeleton';
@@ -165,6 +166,9 @@ function EventDetails({ event }: { event: EventDetail }) {
           <GoingButton event={event} />
           <AttendeeCount count={event.going_count} />
         </div>
+        {/* After the Going button and quieter, so it never outranks it. Keyed, so a request
+            started on one event never shows on another. */}
+        <RequestAttendance key={event.id} event={event} />
         {canManage ? (
           <Link
             to={`/orgs/${event.organization.id}/events/${event.id}/attendees`}

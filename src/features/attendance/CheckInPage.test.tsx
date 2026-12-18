@@ -35,6 +35,28 @@ const ATTENDEES = [
   },
 ];
 
+// Two walk-ins waiting, one already declined, and the admin's own request.
+const REQUESTS = [
+  {
+    user_id: 'w1',
+    display_name: 'Wes Walkin',
+    status: 'pending',
+    created_at: '2026-03-10T14:10:00Z',
+  },
+  {
+    user_id: 'w2',
+    display_name: 'Kim Late',
+    status: 'pending',
+    created_at: '2026-03-10T14:20:00Z',
+  },
+  {
+    user_id: 'w3',
+    display_name: 'Lou Declined',
+    status: 'declined',
+    created_at: '2026-03-10T14:05:00Z',
+  },
+];
+
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -46,6 +68,9 @@ function setup({
   event = {},
   insert,
   del,
+  requests = ok([]),
+  accept = ok('accepted'),
+  decline = ok('declined'),
 }: {
   now?: Date;
   userId?: string;
@@ -53,6 +78,9 @@ function setup({
   event?: Record<string, unknown>;
   insert?: WriteResult;
   del?: WriteResult;
+  requests?: QueryResult;
+  accept?: WriteResult;
+  decline?: WriteResult;
 } = {}) {
   vi.useFakeTimers({ toFake: ['Date'], now });
   const router = createMemoryRouter(
@@ -68,7 +96,12 @@ function setup({
     supabase: {
       initialSession: makeSession(makeUser({ id: userId })),
       tables: { events: ok(makeEventDetail(event)) },
-      rpcs: { event_attendees: attendees },
+      rpcs: {
+        event_attendees: attendees,
+        event_attendance_requests: requests,
+        accept_attendance_request: accept,
+        decline_attendance_request: decline,
+      },
       inserts: insert ? { attendance_verifications: insert } : {},
       deletes: del ? { attendance_verifications: del } : {},
     },
@@ -224,4 +257,166 @@ describe('CheckInPage', () => {
     setup({ attendees: { data: null, error: { message: 'no', code: '42501' } } });
     expect(await screen.findByText('not found page')).toBeInTheDocument();
   });
+
+  describe('attendance requests', () => {
+    async function requestRow(name: string) {
+      const section = await screen.findByRole('region', { name: /^Requests/ });
+      const item = within(section).getByText(name).closest('li');
+      if (!item) throw new Error(`No request row for ${name}`);
+      return within(item);
+    }
+
+    it('lists pending requests above the going list, each with Accept and Decline', async () => {
+      setup({ requests: ok(REQUESTS) });
+
+      const heading = await screen.findByRole('heading', { name: 'Requests (2)' });
+      expect(follows(heading, screen.getByRole('searchbox', { name: 'Search by name' }))).toBe(
+        true,
+      );
+      const wes = await requestRow('Wes Walkin');
+      expect(wes.getByRole('button', { name: 'Accept, Wes Walkin' })).toBeInTheDocument();
+      expect(wes.getByRole('button', { name: 'Decline, Wes Walkin' })).toBeInTheDocument();
+      expect(screen.queryByText('Lou Declined')).not.toBeInTheDocument();
+    });
+
+    it('accepts at once, then keeps it once saved, and refreshes who attended', async () => {
+      let release: (result: QueryResult) => void = () => undefined;
+      const held = new Promise<QueryResult>((resolve) => {
+        release = resolve;
+      });
+      const { mock } = setup({ requests: ok(REQUESTS), accept: () => held });
+      const wes = await requestRow('Wes Walkin');
+
+      fireEvent.click(wes.getByRole('button', { name: 'Accept, Wes Walkin' }));
+
+      // Optimistic: gone before the database answers.
+      expect(await screen.findByRole('heading', { name: 'Requests (1)' })).toBeInTheDocument();
+      expect(screen.queryByText('Wes Walkin')).not.toBeInTheDocument();
+      expect(mock.rpcCalls).toContainEqual({
+        name: 'accept_attendance_request',
+        args: { event_id: 'e1', user_id: 'w1' },
+      });
+      const listsBefore = mock.rpcCalls.filter((call) => call.name === 'event_attendees').length;
+
+      await act(async () => {
+        release(ok('accepted'));
+        await held;
+      });
+      expect(screen.getByRole('heading', { name: 'Requests (1)' })).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(
+          mock.rpcCalls.filter((call) => call.name === 'event_attendees').length,
+        ).toBeGreaterThan(listsBefore);
+      });
+    });
+
+    it('declines, and the section goes when no request is left', async () => {
+      const { mock } = setup({ requests: ok(REQUESTS.slice(0, 1)) });
+      const wes = await requestRow('Wes Walkin');
+
+      fireEvent.click(wes.getByRole('button', { name: 'Decline, Wes Walkin' }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole('heading', { name: /^Requests/ })).not.toBeInTheDocument();
+      });
+      expect(mock.rpcCalls).toContainEqual({
+        name: 'decline_attendance_request',
+        args: { event_id: 'e1', user_id: 'w1' },
+      });
+    });
+
+    it('puts an accepted request back and says so when the write fails', async () => {
+      setup({
+        requests: ok(REQUESTS),
+        accept: { data: null, error: { message: 'denied', code: '42501' } },
+      });
+      const wes = await requestRow('Wes Walkin');
+
+      fireEvent.click(wes.getByRole('button', { name: 'Accept, Wes Walkin' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save. Try again.");
+      expect(await screen.findByRole('heading', { name: 'Requests (2)' })).toBeInTheDocument();
+      expect(
+        (await requestRow('Wes Walkin')).getByRole('button', { name: 'Accept, Wes Walkin' }),
+      ).toBeInTheDocument();
+    });
+
+    it('puts a declined request back when the write fails', async () => {
+      setup({
+        requests: ok(REQUESTS),
+        decline: { data: null, error: { message: 'offline', code: '08006' } },
+      });
+      const kim = await requestRow('Kim Late');
+
+      fireEvent.click(kim.getByRole('button', { name: 'Decline, Kim Late' }));
+
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Requests (2)' })).toBeInTheDocument();
+    });
+
+    it('drops a request the person withdrew meanwhile, without an error', async () => {
+      setup({
+        requests: ok(REQUESTS),
+        accept: { data: null, error: { message: 'gone', code: 'P0002' } },
+      });
+      const wes = await requestRow('Wes Walkin');
+
+      fireEvent.click(wes.getByRole('button', { name: 'Accept, Wes Walkin' }));
+
+      expect(await screen.findByRole('heading', { name: 'Requests (1)' })).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('has no section at all when nothing is pending', async () => {
+      setup({ requests: ok(REQUESTS.slice(2)) });
+      await screen.findByText('Ada Lovelace');
+
+      expect(screen.queryByRole('heading', { name: /^Requests/ })).not.toBeInTheDocument();
+    });
+
+    it('shows walk-in requests even when nobody is going', async () => {
+      setup({ attendees: ok([]), requests: ok(REQUESTS) });
+
+      expect(await screen.findByRole('heading', { name: 'Requests (2)' })).toBeInTheDocument();
+      expect(await screen.findByText('Nobody has marked going yet')).toBeInTheDocument();
+    });
+
+    it('offers decline but not accept at a cancelled event', async () => {
+      setup({ requests: ok(REQUESTS), event: { status: 'cancelled' } });
+      const wes = await requestRow('Wes Walkin');
+
+      expect(wes.getByRole('button', { name: 'Decline, Wes Walkin' })).toBeInTheDocument();
+      expect(wes.queryByRole('button', { name: 'Accept, Wes Walkin' })).not.toBeInTheDocument();
+    });
+
+    // In practice the admin's: a host cannot request at their own event.
+    it("gives no control on the signed-in person's own request", async () => {
+      setup({
+        userId: 'w2',
+        requests: ok(REQUESTS),
+        event: { hosts: [{ user_id: 'w2', display_name: 'Kim Late' }] },
+      });
+      const own = await requestRow('Kim Late');
+
+      expect(own.queryByRole('button')).not.toBeInTheDocument();
+      expect(own.getByText('You')).toBeInTheDocument();
+    });
+
+    it.each([
+      ['to a member who is not a host', { userId: 'member-1' }],
+      ['before the window opens', { now: BEFORE }],
+      ['after the window closes', { now: CLOSED }],
+    ])('is not shown %s, and the requests are never asked for', async (_case, options) => {
+      const { mock } = setup({ requests: ok(REQUESTS), ...options });
+      await screen.findByText('Ada Lovelace');
+
+      expect(screen.queryByRole('heading', { name: /^Requests/ })).not.toBeInTheDocument();
+      expect(mock.rpcCalls.map((call) => call.name)).not.toContain('event_attendance_requests');
+    });
+  });
 });
+
+function follows(first: Element, second: Element) {
+  return Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+}
