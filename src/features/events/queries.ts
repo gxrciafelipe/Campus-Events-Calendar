@@ -27,7 +27,7 @@ export const queryKeys = {
 };
 
 /** Keep in step with `EventListItem`. */
-const LIST_COLUMNS =
+export const LIST_COLUMNS =
   'id, title, starts_at, ends_at, status, going_count, location, organization:organizations(label, color_key)';
 
 const DETAIL_COLUMNS =

@@ -11,9 +11,9 @@ import {
 } from '../features/admin';
 import { AuthCallbackPage, RequireAdmin, RequireSession, SignInPage } from '../features/auth';
 import { CalendarLayout, CurrentMonthRedirect, EventDialogRoute } from '../features/calendar';
+import { ProfilePage } from '../features/profile';
 import { Layout } from './Layout';
 import { NotFound } from './NotFound';
-import { PlaceholderPage } from './PlaceholderPage';
 
 export const routes: RouteObject[] = [
   {
@@ -37,17 +37,7 @@ export const routes: RouteObject[] = [
       { path: '/sign-up', element: <Navigate to="/sign-in" replace /> },
       {
         element: <RequireSession />,
-        children: [
-          {
-            path: '/profile',
-            element: (
-              <PlaceholderPage
-                title="Profile"
-                message="Your profile is not built yet. Check back soon."
-              />
-            ),
-          },
-        ],
+        children: [{ path: '/profile', element: <ProfilePage /> }],
       },
       {
         element: <RequireAdmin fallback={<NotFound />} />,

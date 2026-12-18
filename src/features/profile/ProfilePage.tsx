@@ -1,0 +1,93 @@
+import { useMemo, useState } from 'react';
+import { Button, ErrorState, Skeleton } from '../../components/ui';
+import { useProfile, useSignOut } from '../auth';
+import { EditDisplayName } from './EditDisplayName';
+import { EventListSection } from './EventListSection';
+import { OrganizationsSection } from './OrganizationsSection';
+import { useGoingEvents, useHostingEvents, useMyOrganizations } from './queries';
+
+/** The signed-in user's page: name, upcoming events they are going to, and, for org members, what they host. */
+export function ProfilePage() {
+  const [now] = useState(() => new Date());
+  const profile = useProfile();
+  const signOut = useSignOut();
+  const going = useGoingEvents();
+  const organizations = useMyOrganizations();
+  const isMember = (organizations.data?.length ?? 0) > 0;
+  const hosting = useHostingEvents(isMember);
+
+  const goingIds = useMemo(() => new Set(going.data?.map((event) => event.id)), [going.data]);
+
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8">
+      <h1 className="text-title font-semibold text-balance">Profile</h1>
+
+      <section aria-labelledby="display-name-heading" className="flex flex-col gap-4">
+        <h2 id="display-name-heading" className="text-section font-semibold text-balance">
+          Display name
+        </h2>
+        {profile.isError ? (
+          <ErrorState
+            message="Couldn't load your profile."
+            onRetry={() => {
+              void profile.refetch();
+            }}
+          />
+        ) : profile.data ? (
+          <EditDisplayName displayName={profile.data.display_name} />
+        ) : (
+          <div role="status" aria-busy="true" aria-label="Loading your name">
+            <Skeleton className="h-6 w-48" />
+          </div>
+        )}
+      </section>
+
+      <EventListSection
+        heading="Going"
+        emptyMessage="You haven't marked any upcoming events"
+        errorMessage="Couldn't load the events you're going to."
+        events={going.data}
+        isError={going.isError}
+        onRetry={() => {
+          void going.refetch();
+        }}
+        goingIds={goingIds}
+        now={now}
+      />
+
+      <OrganizationsSection
+        organizations={organizations.data}
+        isError={organizations.isError}
+        onRetry={() => {
+          void organizations.refetch();
+        }}
+      />
+
+      {isMember ? (
+        <EventListSection
+          heading="Hosting and created"
+          emptyMessage="You aren't hosting or haven't created any upcoming events"
+          errorMessage="Couldn't load the events you host or created."
+          events={hosting.data}
+          isError={hosting.isError}
+          onRetry={() => {
+            void hosting.refetch();
+          }}
+          goingIds={goingIds}
+          now={now}
+        />
+      ) : null}
+
+      <div className="flex flex-col items-start gap-2">
+        <Button variant="secondary" loading={signOut.isPending} onClick={() => signOut.mutate()}>
+          Sign out
+        </Button>
+        {signOut.isError ? (
+          <p role="alert" className="text-secondary text-danger">
+            Couldn&apos;t sign you out. Try again.
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
