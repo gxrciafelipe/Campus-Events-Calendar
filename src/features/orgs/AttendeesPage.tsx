@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
+import { CheckInLink } from '../attendance';
 import { EmptyState, ErrorState, Field, Skeleton } from '../../components/ui';
 import { useEvent } from '../events';
 import { filterAttendees } from './filterAttendees';
@@ -114,6 +115,7 @@ export function AttendeesPage({ notFound }: AttendeesPageProps) {
             {event.data.title}
           </p>
         ) : null}
+        {event.data ? <CheckInLink organizationId={orgId} event={event.data} /> : null}
       </div>
       {body}
     </section>
