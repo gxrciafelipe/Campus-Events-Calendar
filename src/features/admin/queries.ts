@@ -1,12 +1,24 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppSupabaseClient } from '../../lib/supabase';
 import { useSupabase } from '../auth';
 import { eventQueryKeys } from '../events';
 import { AdminQueryError, toAdminQueryError } from './types';
-import type { AdminOrganization, OrganizationInput } from './types';
+import type {
+  AdminOrganization,
+  AdminUser,
+  AdminUsersPage,
+  MembershipChange,
+  OrganizationInput,
+  UsersFilter,
+} from './types';
+
+export const USERS_PAGE_SIZE = 50;
 
 export const queryKeys = {
   organizations: ['admin', 'organizations'] as const,
+  users: ['admin', 'users'] as const,
+  usersList: (filter: UsersFilter) =>
+    ['admin', 'users', filter.search, filter.organizationId, filter.page] as const,
 };
 
 export async function fetchOrganizations(client: AppSupabaseClient): Promise<AdminOrganization[]> {
@@ -96,5 +108,194 @@ export function useDeleteOrganization() {
       return undefined;
     },
     onSuccess: refresh,
+  });
+}
+
+/**
+ * Makes a typed search safe inside a PostgREST `or` filter. The term is double-quoted, so commas
+ * and parentheses are literal; quotes, backslashes and `%` would end the quote or act as
+ * wildcards, so they are dropped.
+ */
+export function searchPattern(search: string): string {
+  return `"%${search.replace(/[%\\"]/g, '').trim()}%"`;
+}
+
+interface Listing<Q> {
+  or: (filters: string) => Q;
+  order: (column: string, options: { ascending: boolean }) => Q;
+  range: (from: number, to: number) => Q;
+}
+
+/** The search, the stable ordering and the page window, shared by both ways of listing users. */
+function narrowUsers<Q extends Listing<Q>>(query: Q, { search, page }: UsersFilter): Q {
+  let narrowed = query;
+  if (search.trim() !== '') {
+    const pattern = searchPattern(search);
+    narrowed = narrowed.or(`display_name.ilike.${pattern},email.ilike.${pattern}`);
+  }
+  const from = (page - 1) * USERS_PAGE_SIZE;
+  return narrowed
+    .order('display_name', { ascending: true })
+    .order('id', { ascending: true })
+    .range(from, from + USERS_PAGE_SIZE - 1);
+}
+
+interface UserRowData {
+  id: string;
+  display_name: string;
+  email: string;
+  memberships: Array<{ organization_id: string }>;
+}
+
+function toAdminUser(row: UserRowData): AdminUser {
+  return {
+    id: row.id,
+    display_name: row.display_name,
+    email: row.email,
+    organization_ids: row.memberships.map((membership) => membership.organization_id),
+  };
+}
+
+export async function fetchUsers(
+  client: AppSupabaseClient,
+  filter: UsersFilter,
+): Promise<AdminUsersPage> {
+  try {
+    // memberships has two links to profiles (the member and the admin who added them).
+    if (filter.organizationId === null) {
+      const { data, error, count } = await narrowUsers(
+        client
+          .from('profiles')
+          .select(
+            'id, display_name, email, memberships!memberships_user_id_fkey(organization_id)',
+            {
+              count: 'exact',
+            },
+          ),
+        filter,
+      );
+      if (error) throw toAdminQueryError(error);
+      return {
+        total: count ?? data.length,
+        users: data.map(toAdminUser),
+      };
+    }
+
+    // The inner join keeps only people who belong to the organization; the second embed still
+    // lists every organization they belong to.
+    const { data, error, count } = await narrowUsers(
+      client
+        .from('profiles')
+        .select(
+          'id, display_name, email, memberships!memberships_user_id_fkey(organization_id), member_of:memberships!memberships_user_id_fkey!inner(organization_id)',
+          { count: 'exact' },
+        )
+        .eq('member_of.organization_id', filter.organizationId),
+      filter,
+    );
+    if (error) throw toAdminQueryError(error);
+    return {
+      total: count ?? data.length,
+      users: data.map(toAdminUser),
+    };
+  } catch (error) {
+    throw toAdminQueryError(error);
+  }
+}
+
+/** One page of everyone with an account. The previous page stays on screen while the next loads. */
+export function useAdminUsers(filter: UsersFilter) {
+  const client = useSupabase();
+
+  return useQuery<AdminUsersPage, AdminQueryError>({
+    queryKey: queryKeys.usersList(filter),
+    retry: retryNetworkOnce,
+    placeholderData: keepPreviousData,
+    queryFn: () => fetchUsers(client, filter),
+  });
+}
+
+/** The page with one membership added or removed, as the optimistic update shows it. */
+function withMembership(
+  page: AdminUsersPage,
+  { userId, organizationId }: MembershipChange,
+  member: boolean,
+): AdminUsersPage {
+  return {
+    ...page,
+    users: page.users.map((user) => {
+      if (user.id !== userId) return user;
+      const others = user.organization_ids.filter((id) => id !== organizationId);
+      return { ...user, organization_ids: member ? [...others, organizationId] : others };
+    }),
+  };
+}
+
+/**
+ * Shows the change in every cached page at once, and undoes exactly that change if the write
+ * fails. Undoing the one change, not restoring a snapshot, keeps a second change made meanwhile.
+ */
+function useOptimisticMembership(member: boolean) {
+  const queryClient = useQueryClient();
+
+  const apply = (change: MembershipChange, becomes: boolean) => {
+    queryClient.setQueriesData<AdminUsersPage>({ queryKey: queryKeys.users }, (page) =>
+      page ? withMembership(page, change, becomes) : page,
+    );
+  };
+
+  return {
+    onMutate: async (change: MembershipChange) => {
+      // A refetch that lands now would overwrite the optimistic state with the old one.
+      await queryClient.cancelQueries({ queryKey: queryKeys.users });
+      apply(change, member);
+    },
+    onError: (_error: unknown, change: MembershipChange) => {
+      apply(change, !member);
+    },
+    onSettled: async () => {
+      // Hosts are removed with a membership, so cached events may have changed too.
+      void queryClient.invalidateQueries({ queryKey: eventQueryKeys.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.organizations });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.users });
+    },
+  };
+}
+
+export function useAddMembership() {
+  const client = useSupabase();
+  const optimistic = useOptimisticMembership(true);
+
+  return useMutation<undefined, AdminQueryError, MembershipChange>({
+    mutationFn: async ({ userId, organizationId }) => {
+      const { error } = await client
+        .from('memberships')
+        .insert({ organization_id: organizationId, user_id: userId });
+      // Already a member is the state the admin asked for.
+      if (error && toAdminQueryError(error).kind !== 'duplicate-name') {
+        throw toAdminQueryError(error);
+      }
+      return undefined;
+    },
+    ...optimistic,
+  });
+}
+
+/** The database also removes the person as host from the organization's events that have not started. */
+export function useRemoveMembership() {
+  const client = useSupabase();
+  const optimistic = useOptimisticMembership(false);
+
+  return useMutation<undefined, AdminQueryError, MembershipChange>({
+    mutationFn: async ({ userId, organizationId }) => {
+      const { error } = await client
+        .from('memberships')
+        .delete()
+        .eq('organization_id', organizationId)
+        .eq('user_id', userId);
+      if (error) throw toAdminQueryError(error);
+      return undefined;
+    },
+    ...optimistic,
   });
 }

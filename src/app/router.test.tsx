@@ -209,6 +209,20 @@ describe('route guards', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows the user list to an admin at /admin/users', async () => {
+    renderGuarded('/admin/users', {
+      initialSession: makeSession(makeUser({ user_metadata: { display_name_confirmed: true } })),
+      // The signed-in profile is read as one row; the user list is read as many.
+      rows: { profiles: { data: adminRow, error: null } },
+      tables: {
+        profiles: { data: [], error: null },
+        organizations: { data: [], error: null },
+      },
+    });
+    expect(await screen.findByRole('heading', { level: 2, name: 'Users' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Users' })).toHaveAttribute('aria-current', 'page');
+  });
+
   it('sends an admin from /admin to the organizations page', async () => {
     const router = renderGuarded('/admin', {
       initialSession: makeSession(makeUser({ user_metadata: { display_name_confirmed: true } })),

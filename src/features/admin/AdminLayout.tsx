@@ -12,6 +12,9 @@ export function AdminLayout() {
         <NavLink to="/admin/organizations" className={LINK_CLASS}>
           Organizations
         </NavLink>
+        <NavLink to="/admin/users" className={LINK_CLASS}>
+          Users
+        </NavLink>
       </nav>
       <Outlet />
     </div>
