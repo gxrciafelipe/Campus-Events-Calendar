@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { authKeys } from '../features/auth/queryKeys';
+import { orgsKeys } from '../features/orgs/queries';
 import { renderWithProviders } from '../test/renderWithProviders';
 import { makeSession, makeUser } from '../test/supabaseMock';
 import type { SupabaseMockOptions } from '../test/supabaseMock';
@@ -72,6 +73,59 @@ describe('AccountMenu, signed in', () => {
     expect(await screen.findByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin');
     expect(screen.getByRole('link', { name: 'Profile' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+  });
+
+  it('adds a My organizations link for a member of at least one organization', async () => {
+    renderMenu({
+      ...signedIn('user'),
+      tables: {
+        profiles: { data: row('user'), error: null },
+        memberships: {
+          data: [
+            {
+              organization: {
+                id: 'org-1',
+                name: 'Resident Council',
+                label: 'Resi event',
+                color_key: 'teal',
+                is_archived: false,
+              },
+            },
+          ],
+          error: null,
+        },
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Account' }));
+    expect(await screen.findByRole('link', { name: 'My organizations' })).toHaveAttribute(
+      'href',
+      '/orgs',
+    );
+  });
+
+  it('has no My organizations link without a membership', async () => {
+    const { queryClient } = renderMenu({
+      ...signedIn('user'),
+      tables: {
+        profiles: { data: row('user'), error: null },
+        memberships: { data: [], error: null },
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Account' }));
+    await waitFor(() =>
+      expect(queryClient.getQueryState(orgsKeys.memberships(USER_ID))?.status).toBe('success'),
+    );
+    expect(screen.queryByRole('link', { name: 'My organizations' })).not.toBeInTheDocument();
+  });
+
+  it('has no My organizations link, and still opens, when the lookup fails', async () => {
+    const { queryClient } = renderMenu(signedIn('user'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Account' }));
+    await waitFor(() =>
+      expect(queryClient.getQueryState(orgsKeys.memberships(USER_ID))?.status).toBe('error'),
+    );
+    expect(screen.queryByRole('link', { name: 'My organizations' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Profile' })).toBeInTheDocument();
   });
 
   it('closes on Escape and returns focus to the Account button', async () => {

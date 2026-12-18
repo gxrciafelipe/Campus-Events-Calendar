@@ -44,6 +44,16 @@ export function AdminSkeleton() {
   );
 }
 
+/** The member area's frame: title, then the organization's events. */
+export function OrgsSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading your organizations" className="flex flex-col gap-6">
+      <Skeleton className="h-8 w-1/3" />
+      <ListSkeleton />
+    </div>
+  );
+}
+
 /** An admin section: rows of the list or table it is about to show. */
 export function ListSkeleton() {
   return (
