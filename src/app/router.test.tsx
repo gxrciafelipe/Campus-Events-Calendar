@@ -198,8 +198,52 @@ describe('route guards', () => {
   it('shows the admin area to an admin', async () => {
     renderGuarded('/admin/organizations', {
       initialSession: makeSession(makeUser({ user_metadata: { display_name_confirmed: true } })),
-      tables: { profiles: { data: adminRow, error: null } },
+      tables: {
+        profiles: { data: adminRow, error: null },
+        organizations: { data: [], error: null },
+      },
     });
     expect(await screen.findByRole('heading', { level: 1, name: 'Admin' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Organizations' }),
+    ).toBeInTheDocument();
+  });
+
+  it('sends an admin from /admin to the organizations page', async () => {
+    const router = renderGuarded('/admin', {
+      initialSession: makeSession(makeUser({ user_metadata: { display_name_confirmed: true } })),
+      tables: {
+        profiles: { data: adminRow, error: null },
+        organizations: { data: [], error: null },
+      },
+    });
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Organizations' }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/admin/organizations');
+  });
+
+  it('renders not-found for an unknown page under /admin, even for an admin', async () => {
+    renderGuarded('/admin/nothing-here', {
+      initialSession: makeSession(makeUser({ user_metadata: { display_name_confirmed: true } })),
+      tables: { profiles: { data: adminRow, error: null } },
+    });
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
+    ).toBeInTheDocument();
+  });
+
+  it('does not render the organization manager for a signed-in user who is not an admin', async () => {
+    renderGuarded('/admin/organizations', {
+      initialSession: makeSession(makeUser({ user_metadata: { display_name_confirmed: true } })),
+      tables: {
+        profiles: { data: userRow, error: null },
+        organizations: { data: [], error: null },
+      },
+    });
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New organization' })).not.toBeInTheDocument();
   });
 });

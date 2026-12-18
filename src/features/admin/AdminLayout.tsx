@@ -1,0 +1,19 @@
+import { NavLink, Outlet } from 'react-router';
+
+const LINK_CLASS =
+  'inline-flex min-h-12 items-center rounded-control px-3 text-body text-primary underline-offset-2 hover:underline aria-[current=page]:bg-bg-subtle aria-[current=page]:font-medium';
+
+/** The admin area's frame: a page title, section links, and the section itself. */
+export function AdminLayout() {
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="text-title font-semibold">Admin</h1>
+      <nav aria-label="Admin sections" className="flex flex-wrap gap-2">
+        <NavLink to="/admin/organizations" className={LINK_CLASS}>
+          Organizations
+        </NavLink>
+      </nav>
+      <Outlet />
+    </div>
+  );
+}

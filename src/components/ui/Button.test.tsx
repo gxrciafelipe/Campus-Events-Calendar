@@ -4,7 +4,7 @@ import { Button } from './Button';
 import type { ButtonVariant } from './Button';
 
 describe('Button', () => {
-  it.each<ButtonVariant>(['primary', 'secondary', 'quiet'])(
+  it.each<ButtonVariant>(['primary', 'secondary', 'quiet', 'danger'])(
     'renders the %s variant and calls onClick',
     (variant) => {
       const onClick = vi.fn();
