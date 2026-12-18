@@ -320,10 +320,11 @@ select tests.act_as(:ana);
 select results_eq(
   format('select * from public.event_attendees(%L)', :a_pub),
   format(
-    'values (%L::uuid, %L::text, now() - interval %L), (%L::uuid, %L::text, now() - interval %L)',
+    'values (%L::uuid, %L::text, now() - interval %L, false),
+       (%L::uuid, %L::text, now() - interval %L, false)',
     :uli, 'Uli User', '2 hours', :uma, 'Uma User', '1 hour'
   ),
-  'an attendee is an id, a name and the time of the answer, and nothing else'
+  'an attendee is an id, a name, the time of the answer and whether they attended'
 );
 
 -- The count and updated_at ------------------------------------------------------------------------

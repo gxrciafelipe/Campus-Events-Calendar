@@ -198,10 +198,10 @@ Insert allowed only for oneself, only on published events that have not ended. A
 | ----------- | ----------------- | ---------------------------------------------------------------------------------------------------- |
 | event_id    | uuid, FK          | PK part                                                                                              |
 | user_id     | uuid, FK profiles | PK part: one row per student per event, so one host's verification is enough and a second is a no-op |
-| verified_by | uuid, FK profiles | Must be a host of the event or admin; must differ from `user_id`                                     |
+| verified_by | uuid, FK profiles | Must be a host of the event or admin; must differ from `user_id`. Null once that account is deleted  |
 | verified_at | timestamptz       |                                                                                                      |
 
-Allowed from 30 minutes before `starts_at` until 7 days after `ends_at` (Q6). Two paths lead to a row here: a host marks someone from the going list, or an attendee (including a walk-in who never marked going) sends an attendance request and any one host accepts it (T42).
+Allowed from 30 minutes before `starts_at` until 7 days after `ends_at` (Q6); both values live only in `attendance_window(event_id)`. Clients write only `event_id` and `user_id`; the database fills `verified_by` with `auth.uid()` and `verified_at`. A host marking someone directly needs that person to be going (`is_going`). Nobody is marked at a cancelled event. Undo is a delete, by any host of the event or admin, inside the same window, also after the event is cancelled. `event_attendees(event_id)` says for each person going whether they are `verified`. Two paths lead to a row here: a host marks someone from the going list, or an attendee (including a walk-in who never marked going) sends an attendance request and any one host accepts it (T42).
 
 ### badges and user_badges (Phase 3)
 
@@ -219,7 +219,7 @@ A trigger on `attendance_verifications` recounts the student's verified events a
 
 ### Helper functions used by policies
 
-`is_admin()`, `is_org_member(org_id)`, `is_event_host(event_id)`, `can_manage_event(event_id)` (admin or member of the event's organization), `flyer_organization_id(object_name)` (the organization in a flyer's path, or null). All `security definer` and `stable`, except `flyer_organization_id`, which reads no table and is plain `immutable`. All have a fixed `search_path` and are covered by tests.
+`is_admin()`, `is_org_member(org_id)`, `is_event_host(event_id)`, `can_manage_event(event_id)` (admin or member of the event's organization), `flyer_organization_id(object_name)` (the organization in a flyer's path, or null), `is_going(event_id, user_id)` (whether that person is going; answers only for people who can manage the event, false for everyone else), `attendance_window(event_id)` (the verification window as a `tstzrange`). All `security definer` and `stable`, except `flyer_organization_id`, which reads no table and is plain `immutable`, and `attendance_window`, which is `stable` but runs with the caller's rights, so it answers only for events the caller can see. All have a fixed `search_path` and are covered by tests.
 
 ---
 
