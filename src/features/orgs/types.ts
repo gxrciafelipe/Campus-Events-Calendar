@@ -25,4 +25,6 @@ export interface Attendee {
   user_id: string;
   display_name: string;
   created_at: string;
+  /** A host has marked this person as attended. */
+  verified: boolean;
 }

@@ -3,7 +3,7 @@ import { filterAttendees } from './filterAttendees';
 import type { Attendee } from './types';
 
 function person(id: string, name: string): Attendee {
-  return { user_id: id, display_name: name, created_at: '2026-03-01T00:00:00Z' };
+  return { user_id: id, display_name: name, created_at: '2026-03-01T00:00:00Z', verified: false };
 }
 
 const PEOPLE = [

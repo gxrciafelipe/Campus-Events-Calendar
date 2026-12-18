@@ -135,3 +135,23 @@ describe('AttendeesPage', () => {
     expect(await screen.findByText('not found page')).toBeInTheDocument();
   });
 });
+
+describe('AttendeesPage check-in entry', () => {
+  it('links hosts to the check-in screen', async () => {
+    setup(ok(ATTENDEES), {
+      event: ok(makeEventDetail({ hosts: [{ user_id: 'user-1', display_name: 'Me' }] })),
+    });
+
+    expect(await screen.findByRole('link', { name: 'Open check-in' })).toHaveAttribute(
+      'href',
+      '/orgs/org-1/events/e1/check-in',
+    );
+  });
+
+  it('hides the entry from members who are not hosts', async () => {
+    setup(ok(ATTENDEES));
+
+    await screen.findByRole('list');
+    expect(screen.queryByRole('link', { name: 'Open check-in' })).not.toBeInTheDocument();
+  });
+});

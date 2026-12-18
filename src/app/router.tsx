@@ -12,6 +12,7 @@ import {
   AdminLayout,
   AttendeesPage,
   AuthCallbackPage,
+  CheckInPage,
   EventDialogRoute,
   EventFormPage,
   EventsPage,
@@ -85,6 +86,13 @@ export const routes: RouteObject[] = [
                     path: ':orgId/events/:eventId/attendees',
                     element: withSkeleton(
                       <AttendeesPage notFound={<NotFound />} />,
+                      <ListSkeleton />,
+                    ),
+                  },
+                  {
+                    path: ':orgId/events/:eventId/check-in',
+                    element: withSkeleton(
+                      <CheckInPage notFound={<NotFound />} />,
                       <ListSkeleton />,
                     ),
                   },
