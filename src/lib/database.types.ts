@@ -55,6 +55,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"badges": {
+                  Row: {
+                    "description": string,"id": string,"name": string,"rule_type": string,"slug": string,"sort_order": number,"threshold": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "description": string,"id"?: string,"name": string,"rule_type": string,"slug": string,"sort_order"?: number,"threshold": number
+                  }
+                  Update: {
+                    "description"?: string,"id"?: string,"name"?: string,"rule_type"?: string,"slug"?: string,"sort_order"?: number,"threshold"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"categories": {
                   Row: {
                     "id": string,"name": string,"slug": string,"sort_order": number
@@ -239,6 +253,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"user_badges": {
+                  Row: {
+                    "awarded_at": string,"badge_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "awarded_at"?: string,"badge_id": string,"user_id": string
+                  }
+                  Update: {
+                    "awarded_at"?: string,"badge_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "user_badges_badge_id_fkey"
+      columns: ["badge_id"]
+isOneToOne: false
+      referencedRelation: "badges"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "user_badges_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -247,6 +287,9 @@ isOneToOne: false
           Functions: {
             "attendance_window":
 { Args: { "event_id": string }; Returns: unknown
+                           },
+"award_badges":
+{ Args: { "user_id": string }; Returns: undefined
                            },
 "can_manage_event":
 { Args: { "event_id": string }; Returns: boolean

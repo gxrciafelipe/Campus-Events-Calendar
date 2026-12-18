@@ -1575,6 +1575,42 @@ gh pr create --fill
 gh pr merge --squash --delete-branch
 ```
 
+### T55 · Remove flyers of past events
+
+**Model:** Opus · **Depends on:** T46 (reuses its `pg_cron`, `pg_net` and Vault setup, and T45's function secret and `functions` CI job)
+
+**Goal:** Keep file storage inside the free plan by removing flyer images once an event is long over. Events are never deleted to save space: the event, its RSVPs, verified attendance and badges all stay.
+
+**Files:** new migration (retention function, candidate and clear functions, daily cron job), `supabase/functions/remove-old-flyers/` (handler, Deno tests), `supabase/tests/flyer_cleanup.test.sql`, `docs/DEPLOY.md`, `PLAN.md` (§2 free-plan row and §4 `events.flyer_path`: flyers are removed after the retention period), regenerated types.
+
+**Acceptance:**
+
+- A flyer is removed 30 days after the event's `ends_at`. That number lives only in one SQL function.
+- An event is a candidate while it is past retention and still has a `flyer_path` or any file under its folder (`<organization_id>/<event_id>/`). Files left behind by replaced flyers are swept too. Folders of events that no longer exist, and that are older than one day, are also candidates.
+- For each candidate the function first clears `flyer_path`, `flyer_width` and `flyer_height` (only if `flyer_path` still holds the value it read, so a flyer changed in the meantime is not touched), then removes every file in the folder through the Storage API with the service role. Never `delete from storage.objects` in SQL: that leaves the file in place. A run that fails partway is finished by the next one.
+- The candidate and clear functions are callable by the service role only: not by `anon`, `authenticated` or the admin.
+- The Edge Function rejects calls without the shared function secret, handles at most 100 events per run, and one event's failure does not stop the batch. A second run with nothing due removes nothing.
+- A daily job at 03:00 campus time calls the function. The URL and secret come from Vault, never the migration.
+- Past events without a flyer show the same way as any event without one: no broken image, no placeholder.
+- `docs/DEPLOY.md` explains how to run the cleanup by hand, see the last runs, and change the retention period.
+
+**Tests (pgTAP + Deno):** an event that ended 31 days ago with a flyer is a candidate, one that ended 29 days ago is not; an event with no `flyer_path` but a leftover file is a candidate; a folder with no event is a candidate after one day; clear does nothing when `flyer_path` changed; anon, authenticated and admin cannot call the candidate or clear functions; the cron job exists with a daily schedule; after cleanup the event, its RSVPs, verifications and badges are unchanged. Deno: missing secret returns 401; removes the folder's files after clearing; one failure continues the batch; a second run removes nothing.
+
+**Git:**
+
+```
+# before
+git checkout main && git pull
+git checkout -b t55-flyer-cleanup
+# after reviewing git status and git diff
+git add -A
+git commit -m "feat: remove flyers of past events on a schedule"
+git push -u origin t55-flyer-cleanup
+gh pr create --fill
+# when CI is green
+gh pr merge --squash --delete-branch
+```
+
 ---
 
 # Phase 5 — Instagram

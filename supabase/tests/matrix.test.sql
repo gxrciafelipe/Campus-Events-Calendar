@@ -415,7 +415,10 @@ select id, tests.id('student') from event;
 select tests.matrix_row('M21', 'read another user''s attended list when not shown', $$
   select event_id from public.attendance_verifications where user_id = tests.id('student')
 $$, :admin);
-select tests.todo_row('M21', 'read another user''s badges when not shown', :admin, 'T39');
+-- That attendance earned the student their first badge.
+select tests.matrix_row('M21', 'read another user''s badges when not shown', $$
+  select badge_id from public.user_badges where user_id = tests.id('student')
+$$, :admin);
 
 -- Each person in the columns attended A's event; the co-host marked them.
 insert into public.attendance_verifications (event_id, user_id, verified_by)
@@ -424,7 +427,10 @@ from unnest(:signed_in) as who;
 select tests.matrix_row('M22', 'read their own attended list', $$
   select event_id from public.attendance_verifications where user_id = auth.uid()
 $$, :signed_in);
-select tests.todo_row('M22', 'read their own badges', :signed_in, 'T39');
+-- It was their first, so each holds the first badge.
+select tests.matrix_row('M22', 'read their own badges', $$
+  select badge_id from public.user_badges where user_id = auth.uid()
+$$, :signed_in);
 
 -- 23 and 24: values only triggers write, and categories ------------------------------------------
 
@@ -434,7 +440,26 @@ $$, :nobody);
 select tests.by_sql('M23', 'write going_count directly', $$
   update public.events set going_count = 999 where id = tests.id('published event')
 $$);
-select tests.todo_row('M23', 'write badges directly', :nobody, 'T39');
+select tests.matrix_row('M23', 'award themselves a badge directly', $$
+  insert into public.user_badges (user_id, badge_id)
+  select auth.uid(), id from public.badges where slug = 'attended-50'
+$$, :nobody);
+select tests.by_sql('M23', 'award a badge directly', $$
+  insert into public.user_badges (user_id, badge_id)
+  select tests.id('user'), id from public.badges where slug = 'attended-50'
+$$);
+select tests.matrix_row('M23', 'take away their own badge directly', $$
+  delete from public.user_badges where user_id = auth.uid()
+$$, :nobody);
+select tests.by_sql('M23', 'take away a badge directly', $$
+  delete from public.user_badges where user_id = tests.id('user')
+$$);
+select tests.matrix_row('M23', 'change a badge''s rule', $$
+  update public.badges set threshold = 2 where slug = 'attended-1'
+$$, :nobody);
+select tests.by_sql('M23', 'change a badge''s rule', $$
+  update public.badges set threshold = 2 where slug = 'attended-1'
+$$);
 
 select tests.matrix_row('M24', 'create a category', $$
   insert into public.categories (slug, name) values ('test-new', 'Test new')
