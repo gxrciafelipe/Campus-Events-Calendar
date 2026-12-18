@@ -23,7 +23,39 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "categories": {
+            "attendance_verifications": {
+                  Row: {
+                    "event_id": string,"user_id": string,"verified_at": string,"verified_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "event_id": string,"user_id": string,"verified_at"?: string,"verified_by"?: string | null
+                  }
+                  Update: {
+                    "event_id"?: string,"user_id"?: string,"verified_at"?: string,"verified_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "attendance_verifications_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "attendance_verifications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "attendance_verifications_verified_by_fkey"
+      columns: ["verified_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"categories": {
                   Row: {
                     "id": string,"name": string,"slug": string,"sort_order": number
                   }
@@ -213,12 +245,15 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "can_manage_event":
+            "attendance_window":
+{ Args: { "event_id": string }; Returns: unknown
+                           },
+"can_manage_event":
 { Args: { "event_id": string }; Returns: boolean
                            },
 "event_attendees":
 { Args: { "event_id": string }; Returns: {
-              "created_at": string,"display_name": string,"user_id": string
+              "created_at": string,"display_name": string,"user_id": string,"verified": boolean
             }[]
                            },
 "flyer_organization_id":
@@ -229,6 +264,9 @@ isOneToOne: false
                            },
 "is_event_host":
 { Args: { "event_id": string }; Returns: boolean
+                           },
+"is_going":
+{ Args: { "event_id": string,"user_id": string }; Returns: boolean
                            },
 "is_org_member":
 { Args: { "org_id": string }; Returns: boolean

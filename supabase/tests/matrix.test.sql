@@ -227,7 +227,16 @@ $$, :signed_in);
 select tests.matrix_row('M07', 'see who is going to A''s event', $$
   select display_name from public.event_attendees(tests.id('published event'))
 $$, :managers, rows => 6);
-select tests.todo_row('M07', 'see who attended A''s event', :managers, 'T38');
+-- The co-host went, and the host marked it.
+insert into public.attendance_verifications (event_id, user_id, verified_by)
+values (tests.id('published event'), tests.id('co-host in A and B'), tests.id('host'));
+select tests.matrix_row('M07', 'see who attended A''s event', $$
+  select display_name from public.event_attendees(tests.id('published event')) where verified
+$$, :managers);
+select tests.matrix_row('M07', 'read the attendance records of A''s event', $$
+  select user_id from public.attendance_verifications
+  where event_id = tests.id('published event') and user_id = tests.id('co-host in A and B')
+$$, :managers);
 
 -- 8 to 13: managing events -----------------------------------------------------------------------
 
@@ -292,9 +301,35 @@ $$, :nobody, refusals => array['42501', '23514']);
 
 -- 14 and 15: attendance --------------------------------------------------------------------------
 
-select tests.todo_row('M14', 'mark a student as attended at A''s event', :hosts, 'T38');
-select tests.todo_row('M14', 'undo a student''s attendance at A''s event', :hosts, 'T38');
-select tests.todo_row('M15', 'mark themselves as attended', :nobody, 'T38');
+-- Attendance is marked from 30 minutes before the start, so the published event is now under way.
+-- A student outside the columns is going to it.
+update public.events
+set starts_at = now() - interval '1 hour', ends_at = now() + interval '1 hour'
+where id = tests.id('published event');
+select tests.create_user(tests.id('student'), 'sam@example.test', '{"name": "Sam Student"}');
+insert into public.rsvps (event_id, user_id)
+values (tests.id('published event'), tests.id('student'));
+
+select tests.matrix_row('M14', 'mark a student as attended at A''s event', $$
+  insert into public.attendance_verifications (event_id, user_id)
+  values (tests.id('published event'), tests.id('student'))
+$$, :hosts);
+
+insert into public.attendance_verifications (event_id, user_id, verified_by)
+values (tests.id('published event'), tests.id('student'), tests.id('host'));
+select tests.matrix_row('M14', 'undo a student''s attendance at A''s event', $$
+  delete from public.attendance_verifications
+  where event_id = tests.id('published event') and user_id = tests.id('student')
+$$, :hosts);
+-- Out of the way of rows 21 and 22.
+delete from public.attendance_verifications where user_id = tests.id('student');
+
+-- Everyone with an account is going. 23514: the host and the admin pass every policy, and the rule
+-- that the verifier is someone else stops them.
+select tests.matrix_row('M15', 'mark themselves as attended', $$
+  insert into public.attendance_verifications (event_id, user_id)
+  values (tests.id('published event'), auth.uid())
+$$, :nobody, refusals => array['42501', '23514']);
 
 -- 16 and 17: organizations and their members -----------------------------------------------------
 
@@ -363,10 +398,32 @@ $$, :admin);
 select tests.matrix_row('M21', 'read another user''s RSVPs', $$
   select event_id from public.rsvps where user_id = tests.id('co-host in A and B')
 $$, :admin);
-select tests.todo_row('M21', 'read another user''s attended list when not shown', :admin, 'T38');
+-- Managers of an event see who attended it (row 7), so the student attended an event of a third
+-- organization, which nobody in the columns but the admin manages.
+with organization as (
+  insert into public.organizations (name, label, color_key)
+  values ('Test Org C', 'C event', 'green')
+  returning id
+), event as (
+  insert into public.events (organization_id, title, category_id, location, starts_at, ends_at)
+  select id, 'C event', tests.id('category'), 'Test room', now(), now() + interval '1 hour'
+  from organization
+  returning id
+)
+insert into public.attendance_verifications (event_id, user_id)
+select id, tests.id('student') from event;
+select tests.matrix_row('M21', 'read another user''s attended list when not shown', $$
+  select event_id from public.attendance_verifications where user_id = tests.id('student')
+$$, :admin);
 select tests.todo_row('M21', 'read another user''s badges when not shown', :admin, 'T39');
 
-select tests.todo_row('M22', 'read their own attended list', :signed_in, 'T38');
+-- Each person in the columns attended A's event; the co-host marked them.
+insert into public.attendance_verifications (event_id, user_id, verified_by)
+select tests.id('published event'), tests.id(who), tests.id('co-host in A and B')
+from unnest(:signed_in) as who;
+select tests.matrix_row('M22', 'read their own attended list', $$
+  select event_id from public.attendance_verifications where user_id = auth.uid()
+$$, :signed_in);
 select tests.todo_row('M22', 'read their own badges', :signed_in, 'T39');
 
 -- 23 and 24: values only triggers write, and categories ------------------------------------------
