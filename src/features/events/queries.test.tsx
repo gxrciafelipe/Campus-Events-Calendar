@@ -237,6 +237,49 @@ describe('usePrefetchRange', () => {
   });
 });
 
+describe('useEventsInRange offline', () => {
+  const NETWORK_DOWN = { data: null, error: { message: 'TypeError: Failed to fetch' } };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** Reads data first, as the calendar views do, so a failed refresh never hides saved events. */
+  function SavedFirstView() {
+    const query = useEventsInRange(range);
+    if (query.data) return <p>{query.data.events.map((event) => event.title).join(',')}</p>;
+    if (query.isError) return <p>{`error:${query.error.kind}`}</p>;
+    return <p>loading</p>;
+  }
+
+  it('keeps showing the saved range when the refresh cannot reach the network', async () => {
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    const { mock } = renderWithProviders(<SavedFirstView />, {
+      seedCache: (queryClient) => {
+        // Saved long ago, so it counts as stale and a refresh is attempted.
+        queryClient.setQueryData(
+          queryKeys.range(null, range),
+          { events: [listItem('e1', 'Saved movie night')], goingIds: [] },
+          { updatedAt: 0 },
+        );
+      },
+      supabase: { initialSession: null, tables: { events: NETWORK_DOWN } },
+    });
+
+    await waitFor(() => expect(mock.fromCalls).toContain('events'));
+    expect(screen.getByText('Saved movie night')).toBeInTheDocument();
+  });
+
+  it('shows an error at once for a range that was never saved, instead of loading forever', async () => {
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    renderWithProviders(<SavedFirstView />, {
+      supabase: { initialSession: null, tables: { events: NETWORK_DOWN } },
+    });
+
+    expect(await screen.findByText('error:network')).toBeInTheDocument();
+  });
+});
+
 describe('toEventsQueryError', () => {
   it.each([
     [{ code: '42501', message: 'permission denied' }, 'permission'],

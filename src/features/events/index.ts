@@ -6,6 +6,7 @@ export { orgColorClasses } from './orgColors';
 export {
   queryKeys as eventQueryKeys,
   useEvent,
+  isEventRangeQuery,
   useEventsInRange,
   LIST_COLUMNS as EVENT_LIST_COLUMNS,
   useFlyerUrl,
