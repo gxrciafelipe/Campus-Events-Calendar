@@ -8,6 +8,7 @@ import type { EventDetail } from './types';
 import { AttendeeCount } from './AttendeeCount';
 import { EventDialogSkeleton } from './EventDialogSkeleton';
 import { eventErrorMessage } from './eventErrorMessage';
+import { AddToCalendar } from './export/AddToCalendar';
 import { Flyer } from './Flyer';
 import { GoingButton } from './GoingButton';
 import { OrgLabel } from './OrgLabel';
@@ -178,8 +179,9 @@ function EventDetails({ event }: { event: EventDetail }) {
             {event.description}
           </p>
         ) : null}
-        {/* T24 renders the add-to-calendar actions here. */}
-        <div data-slot="export" className="empty:hidden" />
+        <div data-slot="export">
+          <AddToCalendar event={event} />
+        </div>
       </div>
     </article>
   );
