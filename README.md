@@ -49,7 +49,7 @@ Google is the only way to sign in, so local sign-in needs a Google OAuth client.
 
 4. Restart the local stack (`npm run db:stop`, then `npm run db:start`) and run `npm run dev`. Open `http://localhost:5173`, not `127.0.0.1`, so the app and the auth redirect use the same origin.
 
-While the consent screen is in "Testing", only Google accounts you list as test users can sign in. The secret never goes in the repo or in a `VITE_` variable. `supabase/config.toml` reads both values from the environment. The hosted project's Google provider is set in the Supabase dashboard (see `docs/DEPLOY.md` once it exists).
+While the consent screen is in "Testing", only Google accounts you list as test users can sign in. The secret never goes in the repo or in a `VITE_` variable. `supabase/config.toml` reads both values from the environment. The hosted project's Google provider is set in the Supabase dashboard (see [docs/DEPLOY.md](docs/DEPLOY.md)).
 
 ## Scripts
 

@@ -1,10 +1,12 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
+import { fillSupabaseOrigin, supabaseOrigin } from './src/lib/headers.ts';
 import { createManifest, FLYER_CACHE, isFlyerRequest, readTokenColor } from './src/lib/pwa.ts';
 
 const tokensCss = readFileSync(new URL('./src/styles/tokens.css', import.meta.url), 'utf8');
@@ -49,12 +51,45 @@ const preloadFont: Plugin = {
   },
 };
 
+/**
+ * Puts the Supabase project's origin into the built `_headers`, so the Content-Security-Policy
+ * allows exactly that host and the repo never names a project. The origin comes from the variable
+ * the app itself reads.
+ */
+const headersOrigin = (): Plugin => {
+  let root = '';
+  let outDir = '';
+  let url: string | undefined;
+  return {
+    name: 'headers-origin',
+    apply: 'build',
+    configResolved(config) {
+      root = config.root;
+      outDir = config.build.outDir;
+      const value: unknown = config.env.VITE_SUPABASE_URL;
+      url = typeof value === 'string' ? value : undefined;
+    },
+    closeBundle() {
+      const file = resolve(root, outDir, '_headers');
+      if (!existsSync(file)) return;
+      const origin = supabaseOrigin(url);
+      if (origin === null) {
+        this.warn(
+          'VITE_SUPABASE_URL is not a URL: the Content-Security-Policy will block Supabase.',
+        );
+      }
+      writeFileSync(file, fillSupabaseOrigin(readFileSync(file, 'utf8'), origin));
+    },
+  };
+};
+
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
     themeColors,
     preloadFont,
+    headersOrigin(),
     VitePWA({
       // The page asks the person before it swaps in a new version: see UpdatePrompt.
       registerType: 'prompt',

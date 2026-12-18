@@ -1,0 +1,170 @@
+# Deploy
+
+How to put the app online and keep it there. Everything here is done by the owner: CI never touches production and holds no secrets (`PLAN.md` §13).
+
+The pieces: a **Supabase** project (database, sign-in, flyer storage) and a **Cloudflare Pages** project (the built static files). Both run on free plans.
+
+## What it costs
+
+Repeated from `PLAN.md` §2. The MVP needs none of these.
+
+| Item                          | Cost                                                | Needed for                                                                                                                                                                                                                                                                                                                                                                                              |
+| ----------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Domain name                   | about $10–15/year, **deferred**                     | Owner decision: no paid domain for now. Without one the app cannot send auth email (Supabase's built-in mailer is capped at 2 emails per hour and SMTP providers need a domain you control). Consequence: **sign-in is Google only**, the site lives on a free `*.pages.dev` address, and reminder emails are not built. Email + password and email reminders can be added later if a domain is bought. |
+| Apple Developer Program       | $99/year                                            | App Store listing and native iOS push (Phase 6 only).                                                                                                                                                                                                                                                                                                                                                   |
+| Google Play developer account | $25 once                                            | Play Store listing (Phase 6 only).                                                                                                                                                                                                                                                                                                                                                                      |
+| GitHub branch protection      | $0 if the repo is **public**; GitHub Pro if private | Required status checks on `main`. Protected branches on private repos are a paid feature for personal accounts. Recommendation: public repo. Nothing secret lives in it (the Supabase browser key is public by design).                                                                                                                                                                                 |
+
+Free-plan limits that matter: Supabase pauses a free project after a week of inactivity (see [When the project is paused](#when-the-supabase-project-is-paused)), and allows 500 MB of database, 1 GB of file storage and 5 GB of egress. Cloudflare Pages does not meter bandwidth for static files.
+
+## First deploy
+
+Do the steps in order. The Supabase redirect URLs need the site address, which only exists after step 6, so they are set in step 7.
+
+### 1. Create the Supabase project
+
+1. Sign in at [supabase.com/dashboard](https://supabase.com/dashboard) and choose **New project**, on the free plan.
+2. Pick the region closest to campus (US East) and set a database password. Keep the password in a password manager. It never goes in the repo.
+3. When the project is ready, open **Project Settings > API** and note two values:
+   - the **Project URL** (`https://<project-ref>.supabase.co`)
+   - the **publishable key** (the `anon` key on older projects). It is public by design. Do not use the `service_role` or secret key anywhere in this setup.
+4. Note the **project ref** (the part of the URL before `.supabase.co`) for the next step.
+
+### 2. Link the repo and push the database
+
+Docker is not needed for this. Run these from the repo root:
+
+```bash
+npx supabase login
+npx supabase link --project-ref <project-ref>
+npx supabase db push --remote
+```
+
+`db push --remote` applies every file in `supabase/migrations/`, which creates the tables, the policies, the triggers and the `flyers` storage bucket. The first line of its output must say `Target: project <your project name>`. Without `--remote` this CLI version pushes to the local Docker database and changes nothing online. It asks for the database password from step 1 and for a yes to apply. Do not run `supabase/seed.sql` against production: it holds development data only.
+
+Check in the dashboard: **Table Editor** lists `profiles`, `organizations`, `events` and `rsvps`, each marked with RLS enabled, and **Storage** lists a public `flyers` bucket.
+
+### 3. Create the Google sign-in client
+
+Google is the only way to sign in, so this is required.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create or pick a project. Open **APIs & Services > OAuth consent screen** and set it up as an **External** app. Use the app name from `src/lib/config.ts`, keep the scopes to the defaults (email, profile), and publish the app. While it stays in "Testing", only listed test users can sign in.
+2. Open **APIs & Services > Credentials > Create credentials > OAuth client ID** and choose **Web application**.
+3. Under **Authorized redirect URIs** add `https://<project-ref>.supabase.co/auth/v1/callback`, using the project ref from step 1. Supabase shows the same address as **Callback URL (for OAuth)** under **Authentication > Sign In / Providers > Google**.
+4. Copy the **client ID** and **client secret**. They go into the Supabase dashboard only. Never commit them, never put them in a `VITE_` variable and never paste them into Cloudflare.
+
+### 4. Turn on Google sign-in in Supabase
+
+In the Supabase dashboard, under **Authentication > Sign In / Providers**:
+
+1. Turn **Email** off.
+2. Turn **Google** on, paste the client ID and secret from step 3, and save.
+3. Leave every other provider off, and leave "Allow new users to sign up" on.
+
+The redirect URLs are set in step 7, once the site has an address.
+
+### 5. Check GitHub secret scanning and push protection
+
+The repo is public, so both are free (`PLAN.md` §13), and GitHub turns them on by default for public repos. Confirm it instead of switching it on:
+
+1. On GitHub open the repo's **Settings > Advanced Security** (older layouts call it **Code security and analysis**).
+2. **Secret Protection** (or **Secret scanning**) and **Push protection** must both say enabled. If either is off, enable it.
+3. Under **Settings > Actions > General**, keep **Require approval for workflows from outside contributors** on.
+
+From a terminal, `gh api repos/<owner>/<repo> --jq .security_and_analysis` shows `secret_scanning` and `secret_scanning_push_protection` as `enabled`.
+
+### 6. Create the Cloudflare Pages project
+
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com/) open **Workers & Pages > Create > Pages > Connect to Git** and choose this repository.
+2. Build settings:
+   - **Framework preset**: Vite (or none)
+   - **Build command**: `npm run build`
+   - **Build output directory**: `dist`
+   - **Node version**: set the environment variable `NODE_VERSION` to the version in `.nvmrc`.
+3. Under **Environment variables**, add these two, for both **Production** and **Preview**:
+
+   | Name                | Value                           |
+   | ------------------- | ------------------------------- |
+   | `VITE_SUPABASE_URL` | the Project URL from step 1     |
+   | `VITE_SUPABASE_KEY` | the publishable key from step 1 |
+
+   These are the only two variables the app reads. Adding anything else, especially a service-role key, is a mistake.
+
+4. Choose **Save and Deploy**. The site goes live at `https://<project-name>.pages.dev`. Preview deploys are on by default: every pull request branch gets its own `https://<hash>.<project-name>.pages.dev` address, which is why step 7 lists the wildcard redirect URL.
+5. Note the final `*.pages.dev` address. Step 7 needs it.
+
+How the files in `public/` take effect:
+
+- `_redirects` sends every unknown path to `index.html`, so a reload on `/month/2026-12` or `/event/<id>` opens the app instead of a 404.
+- `_headers` sets the security headers and the Content-Security-Policy. The policy allows the site itself and the Supabase project, and nothing else. The build fills the Supabase origin into `dist/_headers` from `VITE_SUPABASE_URL`, so the repo names no project. If you change the variable, redeploy so the policy follows it.
+
+If a browser console ever reports "Refused to connect" or "Refused to load" for a new feature, the feature needs an origin the policy does not list. Add that exact origin to `public/_headers` in the task that adds the feature. Do not use `*`, and do not add `unsafe-eval` (a test forbids both).
+
+### 7. Set the Supabase site and redirect URLs
+
+Now that the site has an address, in the Supabase dashboard open **Authentication > URL Configuration**:
+
+- **Site URL**: the Cloudflare address from step 6, for example `https://campus-events-calendar.pages.dev`.
+- **Redirect URLs**: add `https://campus-events-calendar.pages.dev/auth/callback`. To let preview deploys sign in, also add `https://*.campus-events-calendar.pages.dev/auth/callback`.
+  This is the one place a wildcard belongs: Supabase matches redirect URLs with it, and it is not part of the Content-Security-Policy.
+- Keep `http://localhost:5173/auth/callback` only if you test against production from your own machine. Remove it otherwise.
+
+Use your real project name in place of `campus-events-calendar`. If sign-in lands on the wrong site or fails with "redirect URL not allowed", this list is the cause.
+
+### 8. Sign in once, then make the first admin
+
+No admin exists after the first deploy, and no client can grant the role: the `role` column is not writable from the browser. Make the first admin by SQL.
+
+1. Open the deployed site and sign in with the Google account that should be the admin. This creates the row in `profiles`.
+2. In the Supabase dashboard open **SQL Editor** and run this once, with your own address:
+
+   ```sql
+   update public.profiles
+   set role = 'admin'
+   where email = 'you@example.com';
+   ```
+
+3. Confirm it says one row was updated, then reload the site. An **Admin** entry appears in the account menu. Further admins and organization members are managed from that screen, not by SQL.
+
+### 9. Check the deployment
+
+1. Open the `*.pages.dev` address in a private window: the month view loads and a deep link reloads without a 404.
+2. Sign in with Google and mark an event as going.
+3. Create an organization and an event with a flyer as the admin, and check the flyer shows. If it does not, look for a "Refused to load the image" message in the browser console: it means `VITE_SUPABASE_URL` was wrong at build time.
+4. In the browser's developer tools, check the response headers of `/` include `Content-Security-Policy` with your Supabase host in `connect-src`.
+
+## When the Supabase project is paused
+
+A free project is paused after a week without activity. Over the summer this is expected. While it is paused the site loads, but events and sign-in fail.
+
+1. Open the project in the Supabase dashboard. A banner says it is paused.
+2. Choose **Restore project** (also called **Unpause**) and wait a few minutes. No data is lost within the restore window shown there.
+3. Reload the site. Nothing needs redeploying: the URL and key do not change.
+
+A project paused for longer than the restore window can no longer be restored in place. Download its backup from the dashboard before then if the data matters. To avoid pauses, open the site once a week, or upgrade the project.
+
+## Applying later migrations
+
+Merging a pull request that adds a file to `supabase/migrations/` does not change production. The owner applies it:
+
+1. Pull `main` after the merge.
+2. Look at what will run:
+
+   ```bash
+   npx supabase db push --remote --dry-run
+   ```
+
+3. Apply it:
+
+   ```bash
+   npx supabase db push --remote
+   ```
+
+4. Check the new tables or policies in the dashboard. The pull request must already have regenerated `src/lib/database.types.ts` (CI checks this).
+
+Rules that keep this safe:
+
+- Never edit a migration that is already on `main`. A schema change is a new file.
+- Never change the schema in the dashboard. The next `db push` would not know about it.
+- Apply the migration before, or together with, the web deploy that needs it. Cloudflare redeploys on every merge to `main`, so for a change the web code depends on, run `db push` first, then merge.
+- If `db push` reports that the remote has migrations the local folder lacks, stop and ask before repairing anything.
