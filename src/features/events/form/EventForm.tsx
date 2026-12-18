@@ -26,6 +26,8 @@ import {
   validateEvent,
 } from './eventSchema';
 import type { EventFieldErrors } from './eventSchema';
+import type { FlyerChange } from './flyerChange';
+import { FlyerInput } from './FlyerInput';
 import { HostPicker } from './HostPicker';
 import { useCategories } from './queries';
 import { saveErrorMessage } from './saveEvent';
@@ -88,6 +90,7 @@ export function EventForm({
   const [endTyped, setEndTyped] = useState(event !== undefined);
   const [location, setLocation] = useState(event?.location ?? '');
   const [hostIds, setHostIds] = useState<string[]>(event?.hosts.map((host) => host.user_id) ?? []);
+  const [flyer, setFlyer] = useState<FlyerChange>({ kind: 'keep' });
 
   const [errors, setErrors] = useState<EventFieldErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
@@ -159,6 +162,7 @@ export function EventForm({
         content: result.value.content,
         hostIds: result.value.host_ids,
         intent,
+        flyer,
       },
       {
         onSuccess: onDone,
@@ -193,6 +197,10 @@ export function EventForm({
 
   const zoneName = formatZoneName(campusInstant(date, '12:00') ?? undefined);
   const message = failure ?? notice;
+  const savedFlyer =
+    event?.flyer_path && event.flyer_width && event.flyer_height
+      ? { path: event.flyer_path, width: event.flyer_width, height: event.flyer_height }
+      : null;
   const sameOrganization = event !== undefined && organizationId === event.organization_id;
   const primary = (intent: SaveIntent) => save.isPending && submitted === intent;
 
@@ -314,6 +322,14 @@ export function EventForm({
             setLocation(change.target.value);
             clearError('location');
           }}
+        />
+
+        <FlyerInput
+          saved={savedFlyer}
+          change={flyer}
+          uploading={save.isPending && flyer.kind === 'replace'}
+          disabled={save.isPending}
+          onChange={setFlyer}
         />
 
         <HostPicker

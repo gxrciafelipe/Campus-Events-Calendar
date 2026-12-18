@@ -29,6 +29,8 @@ export interface SupabaseMockOptions {
   inserts?: Record<string, WriteResult>;
   /** What `from(table).delete().eq()...` resolves with. Same shape as `inserts`. */
   deletes?: Record<string, WriteResult>;
+  /** Paths already in the `flyers` bucket. */
+  files?: string[];
   /** Errors returned by the auth calls. Each defaults to success. */
   authErrors?: {
     signInWithOAuth?: { message: string };
@@ -171,12 +173,57 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
     return builder;
   });
 
-  /** Public URLs the way the storage client builds them: `<origin>/storage/v1/object/public/<bucket>/<path>`. */
+  /**
+   * A fake `flyers` bucket that behaves like the storage client: public URLs are
+   * `<origin>/storage/v1/object/public/<bucket>/<path>`, `list` returns one folder level a page at
+   * a time (folders have no id), and `remove` answers with the files it actually removed. Change
+   * `storageState` to make a call fail.
+   */
+  const storageState = {
+    files: new Set<string>(options.files ?? []),
+    failList: false,
+    failUpload: false,
+    failRemove: false,
+  };
+  const storageCalls: Array<{ method: string; args: unknown[] }> = [];
+  const storageError = { message: 'Storage failed' };
+
   const storage = {
     from: (bucket: string) => ({
       getPublicUrl: (path: string) => ({
         data: { publicUrl: `https://storage.example.test/object/public/${bucket}/${path}` },
       }),
+      list: (
+        folder: string,
+        listOptions: { limit?: number; offset?: number } = {},
+      ): Promise<{ data: unknown[] | null; error: { message: string } | null }> => {
+        storageCalls.push({ method: 'list', args: [folder, listOptions] });
+        if (storageState.failList) return Promise.resolve({ data: null, error: storageError });
+        const entries = new Map<string, { name: string; id: string | null }>();
+        for (const path of storageState.files) {
+          if (!path.startsWith(`${folder}/`)) continue;
+          const rest = path.slice(folder.length + 1);
+          const [name = '', ...deeper] = rest.split('/');
+          entries.set(name, { name, id: deeper.length > 0 ? null : path });
+        }
+        const { limit = 100, offset = 0 } = listOptions;
+        const page = [...entries.values()]
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .slice(offset, offset + limit);
+        return Promise.resolve({ data: page, error: null });
+      },
+      upload: (path: string, body: unknown, uploadOptions?: unknown) => {
+        storageCalls.push({ method: 'upload', args: [path, body, uploadOptions] });
+        if (storageState.failUpload) return Promise.resolve({ data: null, error: storageError });
+        storageState.files.add(path);
+        return Promise.resolve({ data: { path }, error: null });
+      },
+      remove: (paths: string[]) => {
+        storageCalls.push({ method: 'remove', args: [paths] });
+        if (storageState.failRemove) return Promise.resolve({ data: null, error: storageError });
+        const removed = paths.filter((path) => storageState.files.delete(path));
+        return Promise.resolve({ data: removed.map((name) => ({ name })), error: null });
+      },
     }),
   };
 
@@ -196,6 +243,8 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
     insertCalls,
     deleteCalls,
     queryCalls,
+    storageState,
+    storageCalls,
     signInWithOAuth,
     signOut,
     updateUser,

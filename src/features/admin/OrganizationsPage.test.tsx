@@ -449,3 +449,91 @@ describe('deleting', () => {
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
   });
 });
+
+describe('deleting an organization removes its flyer files', () => {
+  function folder(prefix: string, count: number): string[] {
+    return Array.from(
+      { length: count },
+      (_, index) => `${prefix}/${String(index).padStart(4, '0')}.webp`,
+    );
+  }
+
+  // Two events' worth, together more than one page, plus other organizations' files.
+  const MINE = [...folder('o1/e1', 120), ...folder('o1/e2', 60), 'o1/stray.webp'];
+  const OTHERS = [...folder('o2/e1', 3), ...folder('o10/e1', 2), 'o1x/e1/a.webp'];
+
+  async function confirmDelete(supabase: SupabaseMockOptions) {
+    const view = renderPage([ACTIVE], supabase);
+    await findList();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Resident Council' }));
+    const dialog = screen.getByRole('alertdialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    return view;
+  }
+
+  it('removes every file under <organization_id>/ across pages, and no other', async () => {
+    const { mock } = await confirmDelete({ files: [...MINE, ...OTHERS] });
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+    expect([...mock.storageState.files].sort()).toEqual([...OTHERS].sort());
+    expect(mock.storageCalls.filter(({ method }) => method === 'list').length).toBeGreaterThan(2);
+  });
+
+  it('removes no file when the database refuses the delete', async () => {
+    const { mock } = await confirmDelete({
+      files: MINE,
+      deletes: { organizations: { data: null, error: { message: 'denied', code: '42501' } } },
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't delete it. Try again.");
+    expect(mock.storageCalls).toEqual([]);
+    expect(mock.storageState.files.size).toBe(MINE.length);
+  });
+
+  it('says it was deleted when files could not be removed, and Try again finishes the job', async () => {
+    const view = renderPage([ACTIVE], { files: MINE });
+    view.mock.storageState.failRemove = true;
+    await findList();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Resident Council' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Deleted, but some flyer files could not be removed.',
+    );
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Resident Council was deleted');
+    expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus();
+    expect(view.mock.deleteCalls).toHaveLength(1);
+
+    view.mock.storageState.failRemove = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+    expect(view.mock.storageState.files.size).toBe(0);
+    expect(view.mock.deleteCalls).toHaveLength(1);
+  });
+
+  it('keeps the message when Try again fails, and Close leaves', async () => {
+    const view = renderPage([ACTIVE], { files: MINE });
+    view.mock.storageState.failRemove = true;
+    await findList();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Resident Council' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
+    );
+    await screen.findByRole('alert');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => {
+      expect(view.mock.storageCalls.filter(({ method }) => method === 'remove')).toHaveLength(2);
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Deleted, but some flyer files could not be removed.',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+});

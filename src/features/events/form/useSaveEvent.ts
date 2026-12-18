@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { eventFlyerFolder, removeFlyerFolder } from '../../../lib/flyers';
 import { useSupabase } from '../../auth';
 import { queryKeys } from '../queries';
 import { toEventsQueryError } from '../types';
@@ -7,7 +8,7 @@ import { saveEvent } from './saveEvent';
 import type { SaveEventError, SaveEventInput } from './saveEvent';
 
 /** Marks every cached event stale: lists, details and host pickers may all have changed. */
-function useRefreshEvents() {
+export function useRefreshEvents() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: queryKeys.all });
 }
@@ -39,17 +40,51 @@ export function useCancelEvent() {
   });
 }
 
-/** Permanently deletes the event; the database cascades to its hosts and going marks. */
+export interface DeletedEvent {
+  /** False when the event is gone but some of its flyer files could not be removed. */
+  flyersRemoved: boolean;
+}
+
+interface EventFlyers {
+  id: string;
+  organizationId: string;
+}
+
+/**
+ * Permanently deletes the event; the database cascades to its hosts and going marks. Its flyer
+ * files go only after that succeeded, so a refused delete never costs the event its flyer. If the
+ * files cannot be removed the event stays deleted and `flyersRemoved` is false.
+ *
+ * The lists refresh only once the files are gone. Until then the page showing the event stays put,
+ * so the person can still see the message and try again.
+ */
 export function useDeleteEvent() {
   const client = useSupabase();
   const refresh = useRefreshEvents();
 
-  return useMutation<undefined, EventsQueryError, { id: string }>({
-    mutationFn: async ({ id }) => {
+  return useMutation<DeletedEvent, EventsQueryError, EventFlyers>({
+    mutationFn: async ({ id, organizationId }) => {
       const { error } = await client.from('events').delete().eq('id', id);
       if (error) throw toEventsQueryError(error);
+      try {
+        await removeFlyerFolder(client, eventFlyerFolder(organizationId, id));
+        return { flyersRemoved: true };
+      } catch {
+        return { flyersRemoved: false };
+      }
+    },
+    onSuccess: ({ flyersRemoved }) => (flyersRemoved ? refresh() : undefined),
+  });
+}
+
+/** Tries again to remove the files of an event that is already deleted. The caller refreshes the lists. */
+export function useRemoveEventFlyers() {
+  const client = useSupabase();
+
+  return useMutation<undefined, Error, EventFlyers>({
+    mutationFn: async ({ id, organizationId }) => {
+      await removeFlyerFolder(client, eventFlyerFolder(organizationId, id));
       return undefined;
     },
-    onSuccess: refresh,
   });
 }

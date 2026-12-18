@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AppSupabaseClient } from '../../../lib/supabase';
+import { createSupabaseMock } from '../../../test/supabaseMock';
 import type { EventContent } from './eventSchema';
 import { SaveEventError, saveErrorMessage, saveEvent } from './saveEvent';
 import type { SaveEventInput } from './saveEvent';
@@ -285,5 +286,83 @@ describe('saveErrorMessage', () => {
     const error = await failureOf(client, input());
     expect(error.kind).toBe('permission');
     expect(saveErrorMessage(error)).toBe("You don't have permission to do that.");
+  });
+});
+
+describe('saveEvent: the flyer', () => {
+  const REPLACE = {
+    kind: 'replace',
+    blob: new Blob(['x'], { type: 'image/webp' }),
+    width: 1200,
+    height: 800,
+    previewUrl: 'blob:preview',
+  } as const;
+
+  function mockFor(existing?: { flyer_path: string | null }) {
+    return createSupabaseMock({
+      inserts: { events: { data: { id: 'new-id' }, error: null } },
+      tables: { event_hosts: { data: [], error: null } },
+      rows: {
+        events: {
+          data: {
+            organization_id: ORG_A,
+            status: 'draft',
+            flyer_path: existing?.flyer_path ?? null,
+          },
+          error: null,
+        },
+      },
+      files: existing?.flyer_path ? [existing.flyer_path] : [],
+    });
+  }
+
+  it("uploads into the new event's folder once the event is saved", async () => {
+    const mock = mockFor();
+    await saveEvent(mock.client, input({ intent: 'draft', flyer: REPLACE }));
+    const upload = mock.storageCalls.find(({ method }) => method === 'upload');
+    expect(upload?.args[0]).toMatch(/^org-a\/new-id\/[0-9a-f-]{36}\.webp$/);
+    expect(mock.updateCalls).toEqual([
+      ['events', expect.objectContaining({ flyer_width: 1200, flyer_height: 800 })],
+    ]);
+  });
+
+  it('touches no storage unless the flyer changed', async () => {
+    const mock = mockFor({ flyer_path: 'org-a/e1/old.webp' });
+    await saveEvent(mock.client, input({ eventId: 'e1', intent: 'draft', hostIds: [] }));
+    await saveEvent(
+      mock.client,
+      input({ eventId: 'e1', intent: 'draft', hostIds: [], flyer: { kind: 'keep' } }),
+    );
+    expect(mock.storageCalls).toEqual([]);
+  });
+
+  it('replaces the flyer of an existing event and deletes the old file', async () => {
+    const mock = mockFor({ flyer_path: 'org-a/e1/old.webp' });
+    await saveEvent(
+      mock.client,
+      input({ eventId: 'e1', intent: 'keep', hostIds: [], flyer: REPLACE }),
+    );
+    expect(mock.storageState.files.has('org-a/e1/old.webp')).toBe(false);
+    expect(mock.storageState.files.size).toBe(1);
+  });
+
+  it('keeps the new event and says the flyer failed when only the upload fails', async () => {
+    const mock = mockFor();
+    mock.storageState.failUpload = true;
+    const error = await failureOf(mock.client, input({ intent: 'publish', flyer: REPLACE }));
+    expect(error).toMatchObject({ stage: 'flyer', createdEventId: 'new-id' });
+    expect(saveErrorMessage(error)).toBe(
+      "Saved the event, but couldn't save its flyer. Try again.",
+    );
+  });
+
+  it('says the same for an existing event, with nothing created', async () => {
+    const mock = mockFor();
+    mock.storageState.failUpload = true;
+    const error = await failureOf(
+      mock.client,
+      input({ eventId: 'e1', intent: 'keep', hostIds: [], flyer: REPLACE }),
+    );
+    expect(error).toMatchObject({ stage: 'flyer', createdEventId: null });
   });
 });
