@@ -132,6 +132,25 @@ describe('OrgEventNewPage', () => {
     expect(screen.getByRole('checkbox', { name: 'Grace Hopper' })).not.toBeChecked();
   });
 
+  it('starts an admin who is not in the organization with no host ticked', async () => {
+    renderArea(
+      `/orgs/${COUNCIL}/events/new`,
+      newEventSupabase({
+        tables: {
+          profiles: ok({ id: ME, display_name: 'Me', email: 'me@example.com', role: 'admin' }),
+          organizations: ok([
+            membership(COUNCIL, 'Resident Council').organization,
+            membership(CHESS, 'Chess Club').organization,
+          ]),
+          // The mock serves one list for both reads: here nobody belongs to the Resident Council.
+          memberships: ok([MEMBERS_AND_ORGS[1]]),
+        },
+      }),
+    );
+    expect(await screen.findByRole('checkbox', { name: 'Grace Hopper' })).not.toBeChecked();
+    expect(screen.queryByRole('checkbox', { checked: true })).not.toBeInTheDocument();
+  });
+
   it('leaves out Delete, and offers no move', async () => {
     renderArea(`/orgs/${COUNCIL}/events/new`, newEventSupabase());
     await screen.findByLabelText('Title');

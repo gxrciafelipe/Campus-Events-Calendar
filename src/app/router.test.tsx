@@ -253,6 +253,66 @@ describe('route guards', () => {
       ).toBeInTheDocument();
     });
 
+    it('opens the attendee list for a member, and not-found for another organization', async () => {
+      const withEvent = {
+        ...MEMBER,
+        tables: { ...MEMBER.tables, events: { data: makeEventDetail(), error: null } },
+        rpcs: {
+          event_attendees: {
+            data: [
+              { user_id: 'u1', display_name: 'Grace Hopper', created_at: '2026-03-01T10:00:00Z' },
+            ],
+            error: null,
+          },
+        },
+      };
+      renderGuarded('/orgs/org-1/events/e1/attendees', withEvent);
+      expect(
+        await screen.findByRole('heading', { level: 2, name: "Who's going" }),
+      ).toBeInTheDocument();
+      expect(await screen.findByText('Grace Hopper')).toBeInTheDocument();
+    });
+
+    it('opens the attendee list for an admin who is in no organization', async () => {
+      renderGuarded('/orgs/org-1/events/e1/attendees', {
+        ...MEMBER,
+        tables: {
+          ...MEMBER.tables,
+          profiles: { data: adminRow, error: null },
+          memberships: { data: [], error: null },
+          organizations: {
+            data: [
+              {
+                id: 'org-1',
+                name: 'Resident Council',
+                label: 'Resi event',
+                color_key: 'teal',
+                is_archived: false,
+              },
+            ],
+            error: null,
+          },
+          events: { data: makeEventDetail(), error: null },
+        },
+        rpcs: {
+          event_attendees: {
+            data: [
+              { user_id: 'u1', display_name: 'Grace Hopper', created_at: '2026-03-01T10:00:00Z' },
+            ],
+            error: null,
+          },
+        },
+      });
+      expect(await screen.findByText('Grace Hopper')).toBeInTheDocument();
+    });
+
+    it('renders not-found for the attendee list of an organization the member is not in', async () => {
+      renderGuarded('/orgs/org-2/events/e1/attendees', MEMBER);
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
+      ).toBeInTheDocument();
+    });
+
     it('renders not-found for an unknown path under /orgs', async () => {
       renderGuarded('/orgs/org-1/nothing', MEMBER);
       expect(

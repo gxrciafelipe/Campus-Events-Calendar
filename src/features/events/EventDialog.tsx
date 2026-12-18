@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { CalendarDays, MapPin, Tag, UserRound, X } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import type { ReactNode } from 'react';
 import { Button, ErrorState, Icon } from '../../components/ui';
 import { formatLongDate, formatTimeRange } from '../../lib/dates';
@@ -12,7 +13,7 @@ import { AddToCalendar } from './export/AddToCalendar';
 import { Flyer } from './Flyer';
 import { GoingButton } from './GoingButton';
 import { OrgLabel } from './OrgLabel';
-import { useEvent, useFlyerUrl } from './queries';
+import { useCanManageEvent, useEvent, useFlyerUrl } from './queries';
 
 interface EventDialogProps {
   id: string;
@@ -132,6 +133,7 @@ function EventDetails({ event }: { event: EventDetail }) {
   const hostNames = event.hosts.map((host) => host.display_name).join(', ');
   const { flyer_width: flyerWidth, flyer_height: flyerHeight } = event;
   const hasFlyer = flyerUrl !== null && flyerWidth !== null && flyerHeight !== null;
+  const canManage = useCanManageEvent(event.id);
 
   return (
     <article className="flex flex-col">
@@ -162,6 +164,14 @@ function EventDetails({ event }: { event: EventDetail }) {
           <GoingButton event={event} />
           <AttendeeCount count={event.going_count} />
         </div>
+        {canManage ? (
+          <Link
+            to={`/orgs/${event.organization.id}/events/${event.id}/attendees`}
+            className="inline-flex min-h-12 items-center self-start text-body text-primary underline underline-offset-2"
+          >
+            See who's going
+          </Link>
+        ) : null}
         <dl className="m-0 flex flex-col gap-3">
           <DetailRow icon={CalendarDays} label="When">
             <time dateTime={event.starts_at}>{formatLongDate(start)}</time>

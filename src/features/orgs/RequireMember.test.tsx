@@ -43,6 +43,24 @@ function renderGuard(path: string, supabase: SupabaseMockOptions) {
 
 const signedIn = makeSession(makeUser({ id: 'user-1' }));
 
+const profile = (role: string) => ({
+  data: { id: 'user-1', display_name: 'Ada', email: 'ada@example.com', role },
+  error: null,
+});
+const ORGANIZATIONS = {
+  data: [
+    {
+      id: ORG,
+      name: 'Resident Council',
+      label: 'Resi event',
+      color_key: 'teal',
+      is_archived: false,
+    },
+    { id: OTHER, name: 'Chess Club', label: 'Chess event', color_key: 'teal', is_archived: false },
+  ],
+  error: null,
+};
+
 describe('RequireMember', () => {
   it('shows a skeleton while the session loads', () => {
     renderGuard('/orgs', {});
@@ -99,5 +117,44 @@ describe('RequireMember', () => {
     const callsBefore = mock.fromCalls.length;
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(mock.fromCalls.length).toBeGreaterThan(callsBefore));
+  });
+
+  describe('for an admin', () => {
+    const admin = {
+      initialSession: signedIn,
+      tables: {
+        profiles: profile('admin'),
+        memberships: { data: [], error: null },
+        organizations: ORGANIZATIONS,
+      },
+    };
+
+    it('lets an admin with no membership through', async () => {
+      renderGuard('/orgs', admin);
+      expect(await screen.findByText('member area')).toBeInTheDocument();
+    });
+
+    it('lets an admin open any existing organization', async () => {
+      renderGuard(`/orgs/${OTHER}/events`, admin);
+      expect(await screen.findByText('org events')).toBeInTheDocument();
+    });
+
+    it('shows the fallback for an organization that does not exist', async () => {
+      renderGuard('/orgs/00000000-0000-4000-8000-0000000000ff/events', admin);
+      expect(await screen.findByText('not found page')).toBeInTheDocument();
+    });
+  });
+
+  it('keeps a regular user out of organizations they are not in, without listing all of them', async () => {
+    const { mock } = renderGuard(`/orgs/${OTHER}/events`, {
+      initialSession: signedIn,
+      tables: {
+        profiles: profile('user'),
+        memberships: MEMBERSHIPS,
+        organizations: ORGANIZATIONS,
+      },
+    });
+    expect(await screen.findByText('not found page')).toBeInTheDocument();
+    expect(mock.fromCalls).not.toContain('organizations');
   });
 });

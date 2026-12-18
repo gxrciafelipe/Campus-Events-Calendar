@@ -2,7 +2,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui';
 import { EventForm, useEvent } from '../events';
 import { ORG_ACCESS_LOST_MESSAGE } from './messages';
-import { useMemberships } from './queries';
+import { useAccessibleOrganizations } from './queries';
 
 const BACK_LINK =
   'inline-flex min-h-12 items-center self-start text-body text-primary underline underline-offset-2';
@@ -21,7 +21,7 @@ export function OrgEventEditPage() {
   const { orgId = '', eventId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const memberships = useMemberships();
+  const memberships = useAccessibleOrganizations();
   const event = useEvent(eventId);
   const organization = memberships.data?.find((membership) => membership.id === orgId);
   const listPath = `/orgs/${orgId}/events`;

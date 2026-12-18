@@ -19,3 +19,10 @@ export interface OrgEventGroups {
   past: OrgEvent[];
   cancelled: OrgEvent[];
 }
+
+/** One person going to an event, as `event_attendees` returns them. */
+export interface Attendee {
+  user_id: string;
+  display_name: string;
+  created_at: string;
+}

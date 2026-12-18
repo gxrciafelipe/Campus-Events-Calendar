@@ -26,6 +26,9 @@ export const queryKeys = {
   detail: (id: string) => ['events', 'detail', id] as const,
   /** Whether one user is going to one event. */
   going: (userId: string, eventId: string) => ['events', 'going', userId, eventId] as const,
+  /** Whether one user may manage one event (an admin or a member of its organization). */
+  canManage: (userId: string, eventId: string) =>
+    ['events', 'can-manage', userId, eventId] as const,
 };
 
 /** Range queries are the ones saved on the device so recently viewed months render offline. */
@@ -171,6 +174,27 @@ export function useIsGoing(eventId: string) {
       return data !== null;
     },
   });
+}
+
+/**
+ * Whether the signed-in user can manage the event, as the database answers it (`can_manage_event`).
+ * False while signed out, while loading and when the check fails: the link it gates stays hidden.
+ */
+export function useCanManageEvent(eventId: string): boolean {
+  const client = useSupabase();
+  const userId = useUserId() ?? null;
+
+  const query = useQuery<boolean, EventsQueryError>({
+    queryKey: queryKeys.canManage(userId ?? ANONYMOUS, eventId),
+    enabled: userId !== null,
+    retry: retryNetworkOnce,
+    queryFn: async () => {
+      const { data, error } = await client.rpc('can_manage_event', { event_id: eventId });
+      if (error) throw toEventsQueryError(error);
+      return data;
+    },
+  });
+  return query.data === true;
 }
 
 /** The public URL of a flyer in the `flyers` bucket, or null when the event has none. */

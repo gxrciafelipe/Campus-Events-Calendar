@@ -5,6 +5,7 @@ export { OrgLabel } from './OrgLabel';
 export { orgColorClasses } from './orgColors';
 export {
   queryKeys as eventQueryKeys,
+  useCanManageEvent,
   useEvent,
   isEventRangeQuery,
   useEventsInRange,

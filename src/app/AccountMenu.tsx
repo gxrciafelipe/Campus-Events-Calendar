@@ -40,6 +40,8 @@ function SignedInMenu() {
   const isAdmin = profile.data?.role === 'admin';
   // A failed or pending lookup hides the entry; the page itself is guarded either way.
   const isMember = (useMemberships().data?.length ?? 0) > 0;
+  // An admin reaches every organization's events without belonging to any.
+  const showOrgs = isMember || isAdmin;
 
   // Closes on Escape, returning focus to the Account button, and on any press outside the menu.
   useEffect(() => {
@@ -85,7 +87,7 @@ function SignedInMenu() {
           <Link to="/profile" className={MENU_ITEM_CLASS} onClick={() => setOpen(false)}>
             Profile
           </Link>
-          {isMember ? (
+          {showOrgs ? (
             <Link to="/orgs" className={MENU_ITEM_CLASS} onClick={() => setOpen(false)}>
               My organizations
             </Link>

@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { makeEventDetail } from '../../test/eventFixtures';
 import { renderWithProviders } from '../../test/renderWithProviders';
+import { makeSession, makeUser } from '../../test/supabaseMock';
 import { EventDialog } from './EventDialog';
 
 const makeDetail = makeEventDetail;
@@ -32,7 +33,50 @@ function follows(first: Element, second: Element) {
   return Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 }
 
+function renderDialogAs(canManage: boolean | null, detail: unknown = makeDetail()) {
+  return renderWithProviders(
+    <MemoryRouter>
+      <EventDialog id="e1" onClose={vi.fn()} />
+    </MemoryRouter>,
+    {
+      supabase: {
+        initialSession: canManage === null ? null : makeSession(makeUser({ id: 'user-1' })),
+        tables: { events: { data: detail, error: null } },
+        rpcs: { can_manage_event: { data: canManage ?? false, error: null } },
+      },
+    },
+  );
+}
+
 describe('EventDialog', () => {
+  describe('attendee list link', () => {
+    it('is shown to someone who can manage the event, pointing at the list', async () => {
+      const { mock } = renderDialogAs(true);
+
+      const link = await screen.findByRole('link', { name: "See who's going" });
+      expect(link).toHaveAttribute('href', '/orgs/org-1/events/e1/attendees');
+      expect(mock.rpcCalls).toContainEqual({ name: 'can_manage_event', args: { event_id: 'e1' } });
+    });
+
+    it('is not shown to a signed-in user who cannot manage the event, who still sees the count', async () => {
+      renderDialogAs(false);
+      const dialog = await screen.findByRole('dialog', { name: 'Movie night' });
+
+      expect(await within(dialog).findByText('3 going')).toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.queryByRole('link', { name: "See who's going" })).toBeNull(),
+      );
+    });
+
+    it('is not shown to a signed-out visitor, and the check is never made', async () => {
+      const { mock } = renderDialogAs(null);
+      await screen.findByRole('dialog', { name: 'Movie night' });
+
+      expect(screen.queryByRole('link', { name: "See who's going" })).not.toBeInTheDocument();
+      expect(mock.rpcCalls).toEqual([]);
+    });
+  });
+
   it('shows a skeleton while the event loads', () => {
     renderDialog(makeDetail());
 

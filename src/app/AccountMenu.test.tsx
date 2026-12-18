@@ -103,6 +103,18 @@ describe('AccountMenu, signed in', () => {
     );
   });
 
+  it('adds a My organizations link for an admin who belongs to no organization', async () => {
+    renderMenu({
+      ...signedIn('admin'),
+      tables: { ...signedIn('admin').tables, memberships: { data: [], error: null } },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Account' }));
+    expect(await screen.findByRole('link', { name: 'My organizations' })).toHaveAttribute(
+      'href',
+      '/orgs',
+    );
+  });
+
   it('has no My organizations link without a membership', async () => {
     const { queryClient } = renderMenu({
       ...signedIn('user'),
