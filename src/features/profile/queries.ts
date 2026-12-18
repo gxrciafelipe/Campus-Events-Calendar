@@ -17,7 +17,26 @@ export const profileKeys = {
   going: (userId: string) => [...eventQueryKeys.all, 'profile', 'going', userId] as const,
   hosting: (userId: string) => [...eventQueryKeys.all, 'profile', 'hosting', userId] as const,
   organizations: (userId: string) => ['profile', 'organizations', userId] as const,
+  attended: (userId: string) => [...eventQueryKeys.all, 'profile', 'attended', userId] as const,
+  badges: (userId: string) => ['profile', 'badges', userId] as const,
 };
+
+export interface BadgeDefinition {
+  id: string;
+  name: string;
+  threshold: number;
+}
+
+export interface EarnedBadge extends BadgeDefinition {
+  awardedAt: string;
+}
+
+export interface MyBadges {
+  /** Every badge counted by verified events, lowest threshold first. */
+  catalogue: BadgeDefinition[];
+  /** The ones the user holds, lowest threshold first. */
+  earned: EarnedBadge[];
+}
 
 export interface MyOrganization {
   id: string;
@@ -137,6 +156,60 @@ export function useUpdateDisplayName() {
     onSuccess: () => {
       if (userId === null) return;
       return queryClient.invalidateQueries({ queryKey: authKeys.profile(userId) });
+    },
+  });
+}
+
+/** Events the user was verified at, newest first. Verified rows only exist for real attendance. */
+export function useAttendedEvents() {
+  const client = useSupabase();
+  const userId = useUserId();
+
+  return useQuery<EventListItem[], EventsQueryError>({
+    queryKey: profileKeys.attended(userId ?? 'none'),
+    enabled: userId !== null,
+    retry: retryNetworkOnce,
+    queryFn: async () => {
+      const { data, error } = await client
+        .from('attendance_verifications')
+        .select(`event_id, events!inner(${EVENT_LIST_COLUMNS})`)
+        .eq('user_id', userId ?? '');
+      if (error) throw toEventsQueryError(error);
+      return data.map((row) => row.events).sort((a, b) => byStart(b, a));
+    },
+  });
+}
+
+/** The badge catalogue and the badges the user holds. */
+export function useMyBadges() {
+  const client = useSupabase();
+  const userId = useUserId();
+
+  return useQuery<MyBadges, EventsQueryError>({
+    queryKey: profileKeys.badges(userId ?? 'none'),
+    enabled: userId !== null,
+    retry: retryNetworkOnce,
+    queryFn: async () => {
+      const [badges, held] = await Promise.all([
+        client
+          .from('badges')
+          .select('id, name, threshold')
+          .eq('rule_type', 'verified_count')
+          .order('threshold', { ascending: true }),
+        client
+          .from('user_badges')
+          .select('badge_id, awarded_at')
+          .eq('user_id', userId ?? ''),
+      ]);
+      if (badges.error) throw toEventsQueryError(badges.error);
+      if (held.error) throw toEventsQueryError(held.error);
+      const catalogue = [...badges.data].sort((a, b) => a.threshold - b.threshold);
+      const awardedAt = new Map(held.data.map((row) => [row.badge_id, row.awarded_at]));
+      const earned = catalogue.flatMap((badge) => {
+        const at = awardedAt.get(badge.id);
+        return at === undefined ? [] : [{ ...badge, awardedAt: at }];
+      });
+      return { catalogue, earned };
     },
   });
 }

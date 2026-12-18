@@ -28,6 +28,12 @@ const TRIVIA = makeEventListItem({
 });
 const DRAFT = makeEventListItem({ id: 'draft', title: 'Planning meeting', status: 'draft' });
 
+const BADGES = [1, 5].map((threshold) => ({
+  id: `b${threshold}`,
+  name: `Badge ${threshold}`,
+  threshold,
+}));
+
 const ok = (data: unknown): QueryResult => ({ data, error: null });
 const failed: QueryResult = { data: null, error: { message: 'boom' } };
 
@@ -48,7 +54,15 @@ function renderProfile(tables: Record<string, QueryResult>, extra: SupabaseMockO
     {
       supabase: {
         initialSession: makeSession(makeUser({ id: 'user-1' })),
-        tables: { profiles: ok(PROFILE), rsvps: ok([]), memberships: ok([]), ...tables },
+        tables: {
+          profiles: ok(PROFILE),
+          rsvps: ok([]),
+          memberships: ok([]),
+          attendance_verifications: ok([]),
+          badges: ok(BADGES),
+          user_badges: ok([]),
+          ...tables,
+        },
         ...extra,
       },
     },
@@ -68,6 +82,73 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('ProfilePage attended events and badges', () => {
+  it('lists verified events newest first with a total', async () => {
+    renderProfile({
+      attendance_verifications: ok([
+        { event_id: 'movie', events: MOVIE },
+        { event_id: 'trivia', events: TRIVIA },
+      ]),
+    });
+
+    const attended = section('Attended');
+    expect(await within(attended).findByText('2 events attended')).toBeInTheDocument();
+    const links = within(attended).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/event/trivia',
+      '/event/movie',
+    ]);
+  });
+
+  it('asks only for the signed-in user’s verifications', async () => {
+    const { mock } = renderProfile({});
+    await within(section('Attended')).findByText(/checked you in/);
+
+    expect(mock.fromCalls).toContain('attendance_verifications');
+    expect(mock.eqCalls).toContainEqual(['user_id', 'user-1']);
+  });
+
+  it('shows earned badges with their date and the progress to the next', async () => {
+    renderProfile({
+      attendance_verifications: ok([{ event_id: 'movie', events: MOVIE }]),
+      user_badges: ok([{ badge_id: 'b1', awarded_at: '2026-03-01T15:00:00Z' }]),
+    });
+
+    const badges = section('Badges');
+    expect(await within(badges).findByText('Badge 1')).toBeInTheDocument();
+    expect(within(badges).getByText('Earned Sunday, March 1, 2026')).toBeInTheDocument();
+    expect(within(badges).getByText('4 more events to reach 5')).toBeInTheDocument();
+    expect(within(badges).queryByText('Badge 5')).not.toBeInTheDocument();
+  });
+
+  it('invites the first check-in when nothing is earned', async () => {
+    renderProfile({});
+
+    expect(
+      await within(section('Badges')).findByText(
+        'Attend an event and have a host check you in to earn your first badge',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('shows an error with retry for each section', async () => {
+    renderProfile({ attendance_verifications: failed, badges: failed });
+
+    expect(
+      await within(section('Attended')).findByText("Couldn't load the events you attended."),
+    ).toBeInTheDocument();
+    expect(
+      await within(section('Badges')).findByText("Couldn't load your badges."),
+    ).toBeInTheDocument();
+  });
+
+  it('shows loading placeholders before the answers arrive', () => {
+    renderProfile({});
+
+    expect(within(section('Badges')).getByRole('status')).toBeInTheDocument();
+  });
+});
+
 describe('ProfilePage as a plain user', () => {
   it('shows the name and the upcoming events they are going to, soonest first', async () => {
     renderProfile({ rsvps: GOING });
@@ -83,14 +164,12 @@ describe('ProfilePage as a plain user', () => {
     expect(within(going).getByRole('heading', { name: 'Thursday, March 12' })).toBeInTheDocument();
   });
 
-  it('shows no organization, hosting, attended or badge sections', async () => {
+  it('shows no organization or hosting sections', async () => {
     renderProfile({ rsvps: GOING });
     await screen.findByText('Movie night');
 
     expect(screen.queryByRole('region', { name: 'Hosting and created' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Your organizations' })).not.toBeInTheDocument();
-    expect(screen.queryByText(/attended/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/badges/i)).not.toBeInTheDocument();
   });
 
   it('never queries event_hosts or events for a plain user', async () => {
