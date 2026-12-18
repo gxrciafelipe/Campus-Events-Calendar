@@ -236,6 +236,23 @@ describe('route guards', () => {
       ).toBeInTheDocument();
     });
 
+    it('opens the new event form for a member, and not-found for another organization', async () => {
+      renderGuarded('/orgs/org-1/events/new', {
+        ...MEMBER,
+        tables: { ...MEMBER.tables, categories: { data: [], error: null } },
+      });
+      expect(
+        await screen.findByRole('heading', { level: 2, name: 'New event' }),
+      ).toBeInTheDocument();
+    });
+
+    it('renders not-found for a new event in an organization the member is not in', async () => {
+      renderGuarded('/orgs/org-2/events/new', MEMBER);
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
+      ).toBeInTheDocument();
+    });
+
     it('renders not-found for an unknown path under /orgs', async () => {
       renderGuarded('/orgs/org-1/nothing', MEMBER);
       expect(

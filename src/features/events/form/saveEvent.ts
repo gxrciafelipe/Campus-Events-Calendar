@@ -48,9 +48,15 @@ export class SaveEventError extends Error {
   }
 }
 
-/** What to tell the person: what failed and what is already saved. */
-export function saveErrorMessage(error: SaveEventError): string {
-  if (error.kind === 'permission') return "You don't have permission to do that.";
+/**
+ * What to tell the person: what failed and what is already saved. `permissionMessage` words a
+ * refused write for the screen it happens on.
+ */
+export function saveErrorMessage(
+  error: SaveEventError,
+  permissionMessage = "You don't have permission to do that.",
+): string {
+  if (error.kind === 'permission') return permissionMessage;
   switch (error.stage) {
     case 'event':
       return error.savedAsDraft

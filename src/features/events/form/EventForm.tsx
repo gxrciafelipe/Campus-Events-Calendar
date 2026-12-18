@@ -40,8 +40,17 @@ export interface OrganizationOption {
 }
 
 interface EventFormProps {
-  /** The organizations the person may create events for. An existing event's own organization is always offered too. */
-  organizations: OrganizationOption[];
+  /** The organizations the person may create events for. An existing event's own organization is always offered too. Not needed with `fixedOrganization`. */
+  organizations?: OrganizationOption[];
+  /**
+   * Pins the event to this organization: it is shown as text, not a choice, so the event cannot be
+   * moved. Members of an organization get the form this way.
+   */
+  fixedOrganization?: OrganizationOption;
+  /** Hosts ticked when creating an event (the creator, for a member). Ignored when editing. */
+  defaultHostIds?: string[];
+  /** Replaces "You don't have permission to do that." when the database refuses a write. */
+  permissionMessage?: string;
   /** The event to edit. Leave out to create one. */
   event?: EventDetail;
   /** Shows "Delete permanently". The database only lets an admin delete, whatever this says. */
@@ -56,7 +65,10 @@ interface EventFormProps {
 
 /** The create and edit form for an event, in campus time. Mount it fresh for each event. */
 export function EventForm({
-  organizations,
+  organizations = [],
+  fixedOrganization,
+  defaultHostIds = [],
+  permissionMessage,
   event,
   canDelete = false,
   notice,
@@ -79,7 +91,9 @@ export function EventForm({
     return defaultEventTimes();
   });
 
-  const [organizationId, setOrganizationId] = useState(event?.organization_id ?? '');
+  const [organizationId, setOrganizationId] = useState(
+    event?.organization_id ?? fixedOrganization?.id ?? '',
+  );
   const [title, setTitle] = useState(event?.title ?? '');
   const [description, setDescription] = useState(event?.description ?? '');
   const [categoryId, setCategoryId] = useState(event?.category_id ?? '');
@@ -89,7 +103,9 @@ export function EventForm({
   // Until the end is typed, it follows the start, one hour later.
   const [endTyped, setEndTyped] = useState(event !== undefined);
   const [location, setLocation] = useState(event?.location ?? '');
-  const [hostIds, setHostIds] = useState<string[]>(event?.hosts.map((host) => host.user_id) ?? []);
+  const [hostIds, setHostIds] = useState<string[]>(
+    event?.hosts.map((host) => host.user_id) ?? defaultHostIds,
+  );
   const [flyer, setFlyer] = useState<FlyerChange>({ kind: 'keep' });
 
   const [errors, setErrors] = useState<EventFieldErrors>({});
@@ -167,7 +183,7 @@ export function EventForm({
       {
         onSuccess: onDone,
         onError: (error) => {
-          const message = saveErrorMessage(error);
+          const message = saveErrorMessage(error, permissionMessage);
           if (error.createdEventId !== null) onPartialCreate(error.createdEventId, message);
           else setFailure(message);
         },
@@ -220,19 +236,26 @@ export function EventForm({
         ) : null}
 
         <div className="flex flex-col gap-4">
-          <SelectField
-            label="Organization"
-            value={organizationId}
-            error={errors.organization_id}
-            onChange={(change) => chooseOrganization(change.target.value)}
-          >
-            <option value="">Choose an organization</option>
-            {offered.map((organization) => (
-              <option key={organization.id} value={organization.id}>
-                {organization.name}
-              </option>
-            ))}
-          </SelectField>
+          {fixedOrganization ? (
+            <div className="flex flex-col gap-1">
+              <span className="text-secondary font-medium text-text">Organization</span>
+              <p className="text-body break-words">{fixedOrganization.name}</p>
+            </div>
+          ) : (
+            <SelectField
+              label="Organization"
+              value={organizationId}
+              error={errors.organization_id}
+              onChange={(change) => chooseOrganization(change.target.value)}
+            >
+              <option value="">Choose an organization</option>
+              {offered.map((organization) => (
+                <option key={organization.id} value={organization.id}>
+                  {organization.name}
+                </option>
+              ))}
+            </SelectField>
+          )}
           <Field
             label="Title"
             value={title}
@@ -386,7 +409,12 @@ export function EventForm({
       </form>
 
       {event && dialog === 'cancel' ? (
-        <CancelEventDialog event={event} onCancelled={onDone} onClose={() => setDialog(null)} />
+        <CancelEventDialog
+          event={event}
+          permissionMessage={permissionMessage}
+          onCancelled={onDone}
+          onClose={() => setDialog(null)}
+        />
       ) : null}
       {event && dialog === 'delete' ? (
         <DeleteEventDialog event={event} onDeleted={onDone} onClose={() => setDialog(null)} />
