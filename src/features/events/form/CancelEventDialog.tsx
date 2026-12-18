@@ -4,13 +4,20 @@ import { useCancelEvent } from './useSaveEvent';
 
 interface CancelEventDialogProps {
   event: { id: string; title: string };
+  /** Replaces the usual wording when the database refuses the cancel as a permission error. */
+  permissionMessage?: string;
   /** Called after the event was cancelled. */
   onCancelled: () => void;
   onClose: () => void;
 }
 
 /** Confirms cancelling. The event stays on the calendar, marked cancelled. "Keep event" has the focus. */
-export function CancelEventDialog({ event, onCancelled, onClose }: CancelEventDialogProps) {
+export function CancelEventDialog({
+  event,
+  permissionMessage,
+  onCancelled,
+  onClose,
+}: CancelEventDialogProps) {
   const cancel = useCancelEvent();
   const keepRef = useRef<HTMLButtonElement>(null);
 
@@ -24,7 +31,9 @@ export function CancelEventDialog({ event, onCancelled, onClose }: CancelEventDi
     >
       {cancel.isError ? (
         <p role="alert" className="text-secondary text-danger">
-          Couldn&apos;t cancel the event. Try again.
+          {cancel.error.kind === 'permission' && permissionMessage
+            ? permissionMessage
+            : "Couldn't cancel the event. Try again."}
         </p>
       ) : null}
       <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">

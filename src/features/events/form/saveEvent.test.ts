@@ -287,6 +287,24 @@ describe('saveErrorMessage', () => {
     expect(error.kind).toBe('permission');
     expect(saveErrorMessage(error)).toBe("You don't have permission to do that.");
   });
+
+  it('words a missing permission for the screen when it is told how', async () => {
+    const { client } = fakeClient({
+      fail: { 'insert event': { message: 'denied', code: '42501' } },
+    });
+    const error = await failureOf(client, input());
+    expect(saveErrorMessage(error, 'You no longer have access to this organization')).toBe(
+      'You no longer have access to this organization',
+    );
+  });
+
+  it('keeps the usual wording for failures that are not about permission', async () => {
+    const { client } = fakeClient({ fail: { 'insert event': { message: 'boom' } } });
+    const error = await failureOf(client, input());
+    expect(saveErrorMessage(error, 'You no longer have access to this organization')).toBe(
+      "Couldn't save the event. Try again.",
+    );
+  });
 });
 
 describe('saveEvent: the flyer', () => {

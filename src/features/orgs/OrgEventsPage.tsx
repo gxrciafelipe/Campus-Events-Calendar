@@ -1,5 +1,5 @@
 import { useId, useMemo } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui';
 import { OrgEventRow } from './OrgEventRow';
 import { groupOrgEvents } from './groupOrgEvents';
@@ -18,9 +18,19 @@ export function OrgEventsPage() {
 
   return (
     <section aria-labelledby="org-events-heading" className="flex flex-col gap-8">
-      <h2 id="org-events-heading" className="text-section font-semibold text-balance">
-        {organization?.name ?? 'Events'}
-      </h2>
+      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+        <h2 id="org-events-heading" className="text-section font-semibold text-balance">
+          {organization?.name ?? 'Events'}
+        </h2>
+        {organization?.is_archived ? null : (
+          <Link
+            to={`/orgs/${orgId}/events/new`}
+            className="inline-flex min-h-12 items-center justify-center self-start rounded-control bg-primary px-4 py-2 text-body font-semibold text-on-primary hover:opacity-90 active:opacity-80"
+          >
+            New event
+          </Link>
+        )}
+      </div>
 
       {query.isPending ? (
         <div

@@ -37,6 +37,12 @@ export const OrgsLayout = lazy(() =>
 export const OrgEventsPage = lazy(() =>
   import('../features/orgs/OrgEventsPage').then((m) => ({ default: m.OrgEventsPage })),
 );
+export const OrgEventNewPage = lazy(() =>
+  import('../features/orgs/OrgEventNewPage').then((m) => ({ default: m.OrgEventNewPage })),
+);
+export const OrgEventEditPage = lazy(() =>
+  import('../features/orgs/OrgEventEditPage').then((m) => ({ default: m.OrgEventEditPage })),
+);
 export const EventDialogRoute = lazy(loadEventDialogRoute);
 
 /**

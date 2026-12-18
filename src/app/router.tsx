@@ -15,6 +15,8 @@ import {
   EventFormPage,
   EventsPage,
   OrganizationsPage,
+  OrgEventEditPage,
+  OrgEventNewPage,
   OrgEventsPage,
   OrgsLayout,
   ProfilePage,
@@ -72,6 +74,14 @@ export const routes: RouteObject[] = [
                   {
                     path: ':orgId/events',
                     element: withSkeleton(<OrgEventsPage />, <ListSkeleton />),
+                  },
+                  {
+                    path: ':orgId/events/new',
+                    element: withSkeleton(<OrgEventNewPage />, <FormSkeleton />),
+                  },
+                  {
+                    path: ':orgId/events/:eventId',
+                    element: withSkeleton(<OrgEventEditPage />, <FormSkeleton />),
                   },
                 ],
               },
