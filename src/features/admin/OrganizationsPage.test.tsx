@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { renderWithProviders } from '../../test/renderWithProviders';
 import type { QueryResult, SupabaseMockOptions } from '../../test/supabaseMock';
@@ -31,13 +32,18 @@ function renderPage(rows: unknown, supabase: SupabaseMockOptions = {}) {
   const result: QueryResult = Array.isArray(rows)
     ? { data: rows, error: null }
     : { data: null, error: { message: 'boom' } };
-  return renderWithProviders(<OrganizationsPage />, {
-    supabase: {
-      initialSession: null,
-      ...supabase,
-      tables: { organizations: result, ...supabase.tables },
+  return renderWithProviders(
+    <MemoryRouter>
+      <OrganizationsPage />
+    </MemoryRouter>,
+    {
+      supabase: {
+        initialSession: null,
+        ...supabase,
+        tables: { organizations: result, ...supabase.tables },
+      },
     },
-  });
+  );
 }
 
 async function findList() {
@@ -92,6 +98,13 @@ describe('OrganizationsPage states', () => {
     expect(
       within(second as HTMLElement).getByRole('button', { name: 'Unarchive Chess Club' }),
     ).toBeInTheDocument();
+  });
+
+  it('links each organization to its members', async () => {
+    renderPage([ACTIVE]);
+    expect(
+      await screen.findByRole('link', { name: 'View members of Resident Council' }),
+    ).toHaveAttribute('href', '/admin/users?org=o1');
   });
 
   it('counts zero members when the organization has none', async () => {

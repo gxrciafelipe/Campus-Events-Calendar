@@ -1,5 +1,6 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { Button, EmptyState, ErrorState, Skeleton } from '../../components/ui';
 import { OrgLabel } from '../events';
 import { ArchiveDialog } from './ArchiveDialog';
@@ -90,7 +91,7 @@ interface OrganizationRowProps {
 }
 
 function OrganizationRow({ organization, onEdit, onArchive, onDelete }: OrganizationRowProps) {
-  const { name, is_archived: archived } = organization;
+  const { id, name, is_archived: archived } = organization;
 
   return (
     <li className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -104,7 +105,14 @@ function OrganizationRow({ organization, onEdit, onArchive, onDelete }: Organiza
           {archived ? <span className="text-secondary text-text-muted">Archived</span> : null}
         </div>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Link
+          to={`/admin/users?org=${id}`}
+          aria-label={`View members of ${name}`}
+          className="inline-flex min-h-12 items-center justify-center rounded-control px-4 py-2 text-body font-medium text-primary hover:bg-bg-subtle active:opacity-80"
+        >
+          Members
+        </Link>
         <Button variant="quiet" aria-label={`Edit ${name}`} onClick={onEdit}>
           Edit
         </Button>

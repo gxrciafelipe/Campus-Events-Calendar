@@ -12,6 +12,33 @@ export interface OrganizationInput {
   color_key: string;
 }
 
+/** A person in the admin user list, with the ids of the organizations they belong to. */
+export interface AdminUser {
+  id: string;
+  display_name: string;
+  email: string;
+  organization_ids: string[];
+}
+
+/** One page of the user list and how many users match in all. */
+export interface AdminUsersPage {
+  users: AdminUser[];
+  total: number;
+}
+
+/** What the user list is showing: a search, an optional organization, and a 1-based page. */
+export interface UsersFilter {
+  search: string;
+  organizationId: string | null;
+  page: number;
+}
+
+/** One person joining or leaving one organization. */
+export interface MembershipChange {
+  userId: string;
+  organizationId: string;
+}
+
 export type AdminErrorKind = 'duplicate-name' | 'permission' | 'network' | 'unknown';
 
 /** Every failure from the admin queries and writes, so views can render a specific message. */

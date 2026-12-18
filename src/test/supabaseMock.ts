@@ -4,6 +4,8 @@ import type { AppSupabaseClient } from '../lib/supabase';
 
 export interface QueryResult {
   data: unknown;
+  /** The total a list query asked for with `{ count: 'exact' }`. */
+  count?: number | null;
   error: { message: string; code?: string } | null;
 }
 
@@ -65,7 +67,7 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
   const updateCalls: Array<[string, unknown]> = [];
   const insertCalls: Array<[string, unknown]> = [];
   const deleteCalls: Array<{ table: string; filters: Array<[string, unknown]> }> = [];
-  /** Every `select`, `lt`, `gt`, `order` and `in` call, in order, tagged with its table. */
+  /** Every `select`, `lt`, `gt`, `order`, `in`, `or` and `range` call, in order, tagged with its table. */
   const queryCalls: Array<{ table: string; method: string; args: unknown[] }> = [];
 
   const signInWithOAuth = vi
@@ -115,6 +117,8 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
       gt: record('gt'),
       order: record('order'),
       in: record('in'),
+      or: record('or'),
+      range: record('range'),
       eq: (column: string, value: unknown) => {
         eqCalls.push([column, value]);
         return builder;
