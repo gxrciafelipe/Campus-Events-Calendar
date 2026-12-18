@@ -60,7 +60,7 @@
   --elevation-dialog: 0 8px 32px rgb(20 26 34 / 0.16);
 
   /* Type families */
-  --family-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --family-sans: 'Inter Variable', 'Inter Fallback', ui-sans-serif, system-ui, sans-serif;
   --family-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 }
 

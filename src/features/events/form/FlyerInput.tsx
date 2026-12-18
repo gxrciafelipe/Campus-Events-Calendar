@@ -120,6 +120,7 @@ export function FlyerInput({
             width={change.width}
             height={change.height}
             alt="Preview of the new flyer"
+            decoding="async"
             className={PICTURE}
           />
           <p className="m-0 text-secondary text-text-muted tabular-nums">
@@ -136,6 +137,8 @@ export function FlyerInput({
               width={saved.width}
               height={saved.height}
               alt="Current flyer"
+              loading="lazy"
+              decoding="async"
               className={PICTURE}
             />
           ) : null}

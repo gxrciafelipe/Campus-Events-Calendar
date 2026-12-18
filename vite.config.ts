@@ -21,11 +21,40 @@ const themeColors: Plugin = {
   },
 };
 
+/** Preloads the Latin font file, so text paints in Inter without waiting for the CSS to be parsed. */
+const preloadFont: Plugin = {
+  name: 'preload-font',
+  transformIndexHtml: {
+    order: 'post',
+    handler: (_html, ctx) => {
+      const font = Object.keys(ctx.bundle ?? {}).find((name) =>
+        /inter-latin-wght-normal-.*\.woff2$/.test(name),
+      );
+      if (font === undefined) return [];
+      return [
+        {
+          tag: 'link',
+          attrs: {
+            rel: 'preload',
+            href: `/${font}`,
+            as: 'font',
+            type: 'font/woff2',
+            // Fonts are fetched in anonymous CORS mode, so the preload has to match or it is wasted.
+            crossorigin: '',
+          },
+          injectTo: 'head-prepend',
+        },
+      ];
+    },
+  },
+};
+
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
     themeColors,
+    preloadFont,
     VitePWA({
       // The page asks the person before it swaps in a new version: see UpdatePrompt.
       registerType: 'prompt',
@@ -35,8 +64,6 @@ export default defineConfig({
         // The app shell. Supabase API calls are cross-origin and have no runtime route, so the
         // worker never caches them; event data is cached by TanStack Query instead.
         globPatterns: ['**/*.{js,css,html,woff2,png,svg}'],
-        // Only the Latin font subsets: the rest load on demand and are not worth the install size.
-        globIgnores: ['**/inter-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
         runtimeCaching: [
@@ -58,6 +85,24 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        // Libraries the calendar needs on first load, in chunks of their own: they change far less
+        // often than the app code, so a deploy leaves them in the browser cache. Libraries only a
+        // lazy route uses are left out on purpose, or they would be fetched up front.
+        codeSplitting: {
+          groups: [
+            { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: 'vendor-router', test: /node_modules[\\/]react-router[\\/]/ },
+            { name: 'vendor-supabase', test: /node_modules[\\/]@supabase[\\/]/ },
+            { name: 'vendor-query', test: /node_modules[\\/]@tanstack[\\/]/ },
+            { name: 'vendor-dates', test: /node_modules[\\/](date-fns|@date-fns)[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: true,
