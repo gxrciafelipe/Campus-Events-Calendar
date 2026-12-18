@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Outlet, useParams } from 'react-router';
 import { ErrorState } from '../../components/ui';
 import { GuardLoading, useSession } from '../auth';
-import { useMemberships } from './queries';
+import { useAccessibleOrganizations } from './queries';
 
 interface RequireMemberProps {
   /** Rendered in place of the member area for anyone it is not for. Pass the not-found page. */
@@ -10,13 +10,13 @@ interface RequireMemberProps {
 }
 
 /**
- * Lets organization members through. Everyone else sees `fallback`, so the area looks like it does
- * not exist. When the address names an organization (`:orgId`), the user must belong to that one.
+ * Lets organization members and admins through. Everyone else sees `fallback`, so the area looks like it does
+ * not exist. When the address names an organization (`:orgId`), the user must belong to that one (an admin may open any).
  * The database enforces the same rules through RLS; this guard only keeps the screen tidy.
  */
 export function RequireMember({ fallback }: RequireMemberProps) {
   const session = useSession();
-  const memberships = useMemberships();
+  const memberships = useAccessibleOrganizations();
   const { orgId } = useParams();
 
   if (session.status === 'loading') {

@@ -29,6 +29,8 @@ export interface SupabaseMockOptions {
   inserts?: Record<string, WriteResult>;
   /** What `from(table).delete().eq()...` resolves with. Same shape as `inserts`. */
   deletes?: Record<string, WriteResult>;
+  /** What `rpc(name, args)` resolves with, per function. A function with no entry answers `false`. */
+  rpcs?: Record<string, QueryResult>;
   /** Paths already in the `flyers` bucket. */
   files?: string[];
   /** Errors returned by the auth calls. Each defaults to success. */
@@ -71,6 +73,7 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
   const deleteCalls: Array<{ table: string; filters: Array<[string, unknown]> }> = [];
   /** Every `select`, `lt`, `gt`, `order`, `in`, `or` and `range` call, in order, tagged with its table. */
   const queryCalls: Array<{ table: string; method: string; args: unknown[] }> = [];
+  const rpcCalls: Array<{ name: string; args: unknown }> = [];
 
   const signInWithOAuth = vi
     .fn<(credentials: unknown) => Promise<{ data: object; error: { message: string } | null }>>()
@@ -173,6 +176,11 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
     return builder;
   });
 
+  const rpc = vi.fn((name: string, args?: unknown) => {
+    rpcCalls.push({ name, args });
+    return Promise.resolve(options.rpcs?.[name] ?? { data: false, error: null });
+  });
+
   /**
    * A fake `flyers` bucket that behaves like the storage client: public URLs are
    * `<origin>/storage/v1/object/public/<bucket>/<path>`, `list` returns one folder level a page at
@@ -231,6 +239,7 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
     auth: { onAuthStateChange, signInWithOAuth, signOut, updateUser },
     storage,
     from,
+    rpc,
   } as unknown as AppSupabaseClient;
 
   return {
@@ -243,6 +252,7 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
     insertCalls,
     deleteCalls,
     queryCalls,
+    rpcCalls,
     storageState,
     storageCalls,
     signInWithOAuth,

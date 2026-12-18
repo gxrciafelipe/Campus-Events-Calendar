@@ -3,13 +3,15 @@ import { Link, useParams } from 'react-router';
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui';
 import { OrgEventRow } from './OrgEventRow';
 import { groupOrgEvents } from './groupOrgEvents';
-import { useMemberships, useOrgEvents } from './queries';
+import { useAccessibleOrganizations, useOrgEvents } from './queries';
 import type { OrgEvent } from './types';
 
 /** One organization's events in four groups. The route guard has already checked membership. */
 export function OrgEventsPage() {
   const { orgId = '' } = useParams();
-  const organization = useMemberships().data?.find((membership) => membership.id === orgId);
+  const organization = useAccessibleOrganizations().data?.find(
+    (membership) => membership.id === orgId,
+  );
   const query = useOrgEvents(orgId);
   const groups = useMemo(
     () => (query.data ? groupOrgEvents(query.data, new Date()) : null),

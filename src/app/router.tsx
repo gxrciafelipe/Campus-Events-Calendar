@@ -10,6 +10,7 @@ import { RequireMember } from '../features/orgs';
 import { Layout } from './Layout';
 import {
   AdminLayout,
+  AttendeesPage,
   AuthCallbackPage,
   EventDialogRoute,
   EventFormPage,
@@ -78,6 +79,13 @@ export const routes: RouteObject[] = [
                   {
                     path: ':orgId/events/new',
                     element: withSkeleton(<OrgEventNewPage />, <FormSkeleton />),
+                  },
+                  {
+                    path: ':orgId/events/:eventId/attendees',
+                    element: withSkeleton(
+                      <AttendeesPage notFound={<NotFound />} />,
+                      <ListSkeleton />,
+                    ),
                   },
                   {
                     path: ':orgId/events/:eventId',

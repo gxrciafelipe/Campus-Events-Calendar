@@ -1,5 +1,5 @@
 import { Navigate, NavLink, Outlet, useParams } from 'react-router';
-import { useMemberships } from './queries';
+import { useAccessibleOrganizations } from './queries';
 
 const LINK_CLASS =
   'inline-flex min-h-12 items-center rounded-control px-3 text-body text-primary underline-offset-2 hover:underline aria-[current=page]:bg-bg-subtle aria-[current=page]:font-medium';
@@ -7,7 +7,7 @@ const LINK_CLASS =
 /** The member area's frame: a page title, a switcher between the user's organizations, and the page. */
 export function OrgsLayout() {
   const { orgId } = useParams();
-  const memberships = useMemberships();
+  const memberships = useAccessibleOrganizations();
   const organizations = memberships.data ?? [];
   const first = organizations[0];
 
