@@ -7,10 +7,11 @@ export {
   queryKeys as eventQueryKeys,
   useEvent,
   useEventsInRange,
+  LIST_COLUMNS as EVENT_LIST_COLUMNS,
   useFlyerUrl,
   usePrefetchRange,
 } from './queries';
-export { EventsQueryError } from './types';
+export { EventsQueryError, toEventsQueryError } from './types';
 export type {
   EventDetail,
   EventHost,
