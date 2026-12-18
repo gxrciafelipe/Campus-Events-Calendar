@@ -49,6 +49,9 @@ export const OrgEventEditPage = lazy(() =>
 export const AttendeesPage = lazy(() =>
   import('../features/orgs/AttendeesPage').then((m) => ({ default: m.AttendeesPage })),
 );
+export const CheckInPage = lazy(() =>
+  import('../features/attendance/CheckInPage').then((m) => ({ default: m.CheckInPage })),
+);
 export const EventDialogRoute = lazy(loadEventDialogRoute);
 
 /**
