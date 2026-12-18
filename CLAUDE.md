@@ -30,6 +30,7 @@ An independent calendar of campus events at Madonna University: React + Vite + T
 | `npm run typecheck`                       | `tsc --noEmit`                                                            |
 | `npm run test`                            | Vitest, single run                                                        |
 | `npm run build`                           | Production build                                                          |
+| `npm run size`                            | Chunk sizes of the last build; exits 1 if over the budget in `docs/PERFORMANCE.md` |
 | `npm run check`                           | lint + format:check + typecheck + test + build (what CI's `web` job runs) |
 | `npm run db:start` / `npm run db:stop`    | Local Supabase (Docker required)                                          |
 | `npm run db:reset`                        | Recreate the local database from migrations and seed                      |
