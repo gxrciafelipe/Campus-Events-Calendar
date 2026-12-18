@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { APP_NAME, CONTACT_EMAIL, INDEPENDENCE_NOTICE } from '../lib/config';
+import { makeEventDetail } from '../test/eventFixtures';
 import { renderWithProviders } from '../test/renderWithProviders';
 import { makeSession, makeUser } from '../test/supabaseMock';
 import type { SupabaseMockOptions } from '../test/supabaseMock';
@@ -221,6 +222,58 @@ describe('route guards', () => {
     });
     expect(await screen.findByRole('heading', { level: 2, name: 'Users' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Users' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  const adminSupabase = (events: unknown = []): SupabaseMockOptions => ({
+    initialSession: makeSession(makeUser({ user_metadata: { display_name_confirmed: true } })),
+    // The signed-in profile is read as one row; the lists are read as many.
+    rows: { profiles: { data: adminRow, error: null } },
+    tables: {
+      profiles: { data: adminRow, error: null },
+      organizations: { data: [], error: null },
+      categories: { data: [], error: null },
+      events: { data: events, error: null, count: 0 },
+    },
+  });
+
+  it('shows the event list to an admin at /admin/events', async () => {
+    renderGuarded('/admin/events', adminSupabase());
+    expect(await screen.findByRole('heading', { level: 2, name: 'Events' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Events' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'New event' })).toHaveAttribute(
+      'href',
+      '/admin/events/new',
+    );
+  });
+
+  it('shows the event form to an admin at /admin/events/new, not the event with that id', async () => {
+    renderGuarded('/admin/events/new', adminSupabase());
+    expect(await screen.findByRole('heading', { level: 2, name: 'New event' })).toBeInTheDocument();
+    expect(await screen.findByLabelText('Title')).toBeInTheDocument();
+  });
+
+  it('shows an event to edit to an admin at /admin/events/:id', async () => {
+    renderGuarded('/admin/events/e1', {
+      ...adminSupabase(),
+      rows: {
+        profiles: { data: adminRow, error: null },
+        events: { data: makeEventDetail(), error: null },
+      },
+    });
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Edit event' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByLabelText('Title')).toHaveValue('Movie night');
+  });
+
+  it('renders not-found at /admin/events/new for a user who is not an admin', async () => {
+    renderGuarded('/admin/events/new', {
+      initialSession: makeSession(makeUser({ user_metadata: { display_name_confirmed: true } })),
+      tables: { profiles: { data: userRow, error: null } },
+    });
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
+    ).toBeInTheDocument();
   });
 
   it('sends an admin from /admin to the organizations page', async () => {

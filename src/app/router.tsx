@@ -2,7 +2,13 @@ import { createBrowserRouter, Navigate } from 'react-router';
 import type { RouteObject } from 'react-router';
 import { AboutPage } from '../features/about/AboutPage';
 import { PrivacyPage } from '../features/about/PrivacyPage';
-import { AdminLayout, OrganizationsPage, UsersPage } from '../features/admin';
+import {
+  AdminLayout,
+  EventFormPage,
+  EventsPage,
+  OrganizationsPage,
+  UsersPage,
+} from '../features/admin';
 import { AuthCallbackPage, RequireAdmin, RequireSession, SignInPage } from '../features/auth';
 import { CalendarLayout, CurrentMonthRedirect, EventDialogRoute } from '../features/calendar';
 import { Layout } from './Layout';
@@ -53,6 +59,9 @@ export const routes: RouteObject[] = [
               { index: true, element: <Navigate to="/admin/organizations" replace /> },
               { path: 'organizations', element: <OrganizationsPage /> },
               { path: 'users', element: <UsersPage /> },
+              { path: 'events', element: <EventsPage /> },
+              { path: 'events/new', element: <EventFormPage /> },
+              { path: 'events/:id', element: <EventFormPage /> },
             ],
           },
           { path: '/admin/*', element: <NotFound /> },

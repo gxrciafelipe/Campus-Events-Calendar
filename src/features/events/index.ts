@@ -1,4 +1,6 @@
 export { EventDialog } from './EventDialog';
+export { EventForm } from './form/EventForm';
+export type { OrganizationOption } from './form/EventForm';
 export { OrgLabel } from './OrgLabel';
 export { orgColorClasses } from './orgColors';
 export {

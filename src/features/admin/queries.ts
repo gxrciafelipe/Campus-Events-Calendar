@@ -4,21 +4,33 @@ import { useSupabase } from '../auth';
 import { eventQueryKeys } from '../events';
 import { AdminQueryError, toAdminQueryError } from './types';
 import type {
+  AdminEventsPage,
   AdminOrganization,
   AdminUser,
   AdminUsersPage,
+  EventsFilter,
   MembershipChange,
   OrganizationInput,
   UsersFilter,
 } from './types';
 
 export const USERS_PAGE_SIZE = 50;
+export const EVENTS_PAGE_SIZE = 50;
 
 export const queryKeys = {
   organizations: ['admin', 'organizations'] as const,
   users: ['admin', 'users'] as const,
   usersList: (filter: UsersFilter) =>
     ['admin', 'users', filter.search, filter.organizationId, filter.page] as const,
+  // Under the events prefix, so saving, cancelling or deleting an event refreshes the list.
+  eventsList: (filter: EventsFilter) =>
+    [
+      ...eventQueryKeys.all,
+      'admin-list',
+      filter.organizationId,
+      filter.status,
+      filter.page,
+    ] as const,
 };
 
 export async function fetchOrganizations(client: AppSupabaseClient): Promise<AdminOrganization[]> {
@@ -297,5 +309,42 @@ export function useRemoveMembership() {
       return undefined;
     },
     ...optimistic,
+  });
+}
+
+export async function fetchAdminEvents(
+  client: AppSupabaseClient,
+  filter: EventsFilter,
+): Promise<AdminEventsPage> {
+  try {
+    let query = client
+      .from('events')
+      .select(
+        'id, title, starts_at, ends_at, status, location, organization:organizations(name, label, color_key)',
+        { count: 'exact' },
+      );
+    if (filter.organizationId !== null) query = query.eq('organization_id', filter.organizationId);
+    if (filter.status !== null) query = query.eq('status', filter.status);
+    const from = (filter.page - 1) * EVENTS_PAGE_SIZE;
+    const { data, error, count } = await query
+      .order('starts_at', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, from + EVENTS_PAGE_SIZE - 1);
+    if (error) throw toAdminQueryError(error);
+    return { events: data, total: count ?? data.length };
+  } catch (error) {
+    throw toAdminQueryError(error);
+  }
+}
+
+/** One page of events of any status and organization, newest first. The previous page stays while the next loads. */
+export function useAdminEvents(filter: EventsFilter) {
+  const client = useSupabase();
+
+  return useQuery<AdminEventsPage, AdminQueryError>({
+    queryKey: queryKeys.eventsList(filter),
+    retry: retryNetworkOnce,
+    placeholderData: keepPreviousData,
+    queryFn: () => fetchAdminEvents(client, filter),
   });
 }
