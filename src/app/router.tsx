@@ -6,6 +6,7 @@ import { AboutPage } from '../features/about/AboutPage';
 import { PrivacyPage } from '../features/about/PrivacyPage';
 import { RequireAdmin, RequireSession } from '../features/auth';
 import { CalendarLayout, CurrentMonthRedirect } from '../features/calendar';
+import { RequireMember } from '../features/orgs';
 import { Layout } from './Layout';
 import {
   AdminLayout,
@@ -14,6 +15,8 @@ import {
   EventFormPage,
   EventsPage,
   OrganizationsPage,
+  OrgEventsPage,
+  OrgsLayout,
   ProfilePage,
   SignInPage,
   UsersPage,
@@ -23,6 +26,7 @@ import {
   AdminSkeleton,
   FormSkeleton,
   ListSkeleton,
+  OrgsSkeleton,
   PageSkeleton,
   ProfileSkeleton,
 } from './RouteSkeletons';
@@ -56,6 +60,24 @@ export const routes: RouteObject[] = [
         element: <RequireSession />,
         children: [
           { path: '/profile', element: withSkeleton(<ProfilePage />, <ProfileSkeleton />) },
+          {
+            path: '/orgs',
+            element: <RequireMember fallback={<NotFound />} />,
+            children: [
+              {
+                element: withSkeleton(<OrgsLayout />, <OrgsSkeleton />),
+                children: [
+                  // The layout sends `/orgs` on to the user's first organization.
+                  { index: true },
+                  {
+                    path: ':orgId/events',
+                    element: withSkeleton(<OrgEventsPage />, <ListSkeleton />),
+                  },
+                ],
+              },
+              { path: '*', element: <NotFound /> },
+            ],
+          },
         ],
       },
       {

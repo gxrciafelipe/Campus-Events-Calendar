@@ -221,6 +221,33 @@ const SCREENS: Screen[] = [
     },
   },
   {
+    name: 'my organizations',
+    path: '/orgs/org-1/events',
+    wide: false,
+    supabase: {
+      initialSession: SIGNED_IN,
+      rows: { profiles: ok(PROFILE) },
+      tables: {
+        memberships: ok([
+          { organization: { ...ORGANIZATION } },
+          {
+            organization: {
+              ...ORGANIZATION,
+              id: 'org-2',
+              name: 'Black Student Union',
+            },
+          },
+        ]),
+        events: ok([
+          { ...MOVIE },
+          { ...TRIVIA },
+          { ...MOVIE, id: 'e3', title: 'Planning meeting', status: 'draft' },
+        ]),
+      },
+    },
+    loaded: () => screen.findByRole('link', { name: 'Edit Planning meeting' }),
+  },
+  {
     name: 'admin organizations',
     path: '/admin/organizations',
     wide: true,

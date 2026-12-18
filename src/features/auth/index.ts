@@ -1,4 +1,5 @@
 export { authKeys } from './queryKeys';
+export { GuardLoading } from './GuardLoading';
 export { RequireAdmin } from './RequireAdmin';
 export { RequireSession } from './RequireSession';
 export { SessionProvider } from './SessionProvider';

@@ -179,6 +179,71 @@ describe('route guards', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Profile' })).toBeInTheDocument();
   });
 
+  describe('member area', () => {
+    const MEMBER = {
+      initialSession: makeSession(makeUser({ user_metadata: { display_name_confirmed: true } })),
+      tables: {
+        profiles: { data: userRow, error: null },
+        memberships: {
+          data: [
+            {
+              organization: {
+                id: 'org-1',
+                name: 'Resident Council',
+                label: 'Resi event',
+                color_key: 'teal',
+                is_archived: false,
+              },
+            },
+          ],
+          error: null,
+        },
+        events: { data: [], error: null },
+      },
+    };
+
+    it('sends a signed-out visitor from /orgs to sign-in, remembering /orgs', async () => {
+      const router = renderGuarded('/orgs', { initialSession: null });
+      expect(
+        await screen.findByRole('button', { name: 'Continue with Google' }),
+      ).toBeInTheDocument();
+      expect(router.state.location.state).toEqual({ from: '/orgs' });
+    });
+
+    it('renders not-found at /orgs for a user with no membership', async () => {
+      renderGuarded('/orgs', {
+        ...MEMBER,
+        tables: { ...MEMBER.tables, memberships: { data: [], error: null } },
+      });
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
+      ).toBeInTheDocument();
+    });
+
+    it("opens a member's first organization from /orgs", async () => {
+      const router = renderGuarded('/orgs', MEMBER);
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'My organizations' }),
+      ).toBeInTheDocument();
+      expect(await screen.findByText('No events yet. Create one.')).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe('/orgs/org-1/events');
+    });
+
+    it('renders not-found for an organization the member is not in', async () => {
+      renderGuarded('/orgs/org-2/events', MEMBER);
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
+      ).toBeInTheDocument();
+    });
+
+    it('renders not-found for an unknown path under /orgs', async () => {
+      renderGuarded('/orgs/org-1/nothing', MEMBER);
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
+      ).toBeInTheDocument();
+    });
+  });
+
   it('renders not-found under /admin for a signed-out visitor', async () => {
     renderGuarded('/admin/events', { initialSession: null });
     expect(
