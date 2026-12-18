@@ -97,6 +97,8 @@ declare
     when 'admin' then '00000000-0000-0000-0000-0000000000a4'
     when 'host' then '00000000-0000-0000-0000-0000000000a5'
     when 'co-host in A and B' then '00000000-0000-0000-0000-0000000000a6'
+    -- Not created by create_cast(): matrix.test.sql adds them where it needs someone to mark.
+    when 'student' then '00000000-0000-0000-0000-0000000000a7'
     when 'organization A' then '00000000-0000-0000-0000-0000000000f1'
     when 'organization B' then '00000000-0000-0000-0000-0000000000f2'
     when 'category' then '00000000-0000-0000-0000-0000000000c1'
