@@ -30,7 +30,7 @@ export function OrganizationsSection({
         <ErrorState message="Couldn't load your organizations." onRetry={onRetry} />
       ) : organizations === undefined ? (
         <div role="status" aria-busy="true" aria-label="Loading your organizations">
-          <Skeleton className="h-6 w-48" />
+          <Skeleton className="h-6 w-1/3" />
         </div>
       ) : (
         <ul className="m-0 flex list-none flex-wrap gap-x-6 gap-y-2 p-0">

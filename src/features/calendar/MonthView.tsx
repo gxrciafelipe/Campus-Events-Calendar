@@ -63,7 +63,7 @@ export function MonthView() {
           />
           {monthIsEmpty ? <EmptyState message="No events this month" /> : null}
           {!wide && selectedKey !== null ? (
-            <section aria-labelledby="selected-day-heading" className="mt-6 flex flex-col gap-2">
+            <section aria-labelledby="selected-day-heading" className="mt-4 flex flex-col gap-2">
               <h2 id="selected-day-heading" className="text-section font-semibold">
                 {formatLongDate(selectedKey)}
               </h2>

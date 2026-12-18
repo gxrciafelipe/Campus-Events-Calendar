@@ -32,7 +32,7 @@ export function WeekView() {
 
   if (query.isError) {
     return (
-      <div className="mx-auto w-full max-w-7xl px-4">
+      <div className="w-full">
         <ErrorState
           message={eventsErrorMessage(query.error)}
           onRetry={() => {
@@ -46,7 +46,7 @@ export function WeekView() {
   const isLoading = !query.data;
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4">
+    <div className="w-full">
       {/* 7 columns on ≥1024px, 1 column stacked below */}
       <div className="grid gap-6 md:gap-4 lg:grid-cols-7">
         {days.map((dayKey) => {
@@ -55,23 +55,21 @@ export function WeekView() {
 
           return (
             <div key={dayKey} className="flex flex-col gap-3">
-              {/* Day heading */}
-              <div className="flex flex-col gap-1">
-                <div className="flex items-baseline gap-2">
-                  <h2 className="font-semibold text-body">{formatWeekdayShort(dayKey)}</h2>
-                  <span
-                    className={`text-body ${
-                      today
-                        ? 'flex h-6 w-6 items-center justify-center rounded-full bg-primary text-white font-semibold'
-                        : 'text-text'
-                    }`}
-                  >
-                    {dayOfMonth(dayKey)}
-                  </span>
-                </div>
-              </div>
+              <h2
+                aria-current={today ? 'date' : undefined}
+                className="flex items-center gap-2 text-body font-semibold"
+              >
+                {formatWeekdayShort(dayKey)}{' '}
+                <span
+                  className={[
+                    'inline-flex h-6 min-w-6 items-center justify-center rounded-full tabular-nums',
+                    today ? 'bg-primary font-medium text-on-primary' : 'font-normal text-text',
+                  ].join(' ')}
+                >
+                  {dayOfMonth(dayKey)}
+                </span>
+              </h2>
 
-              {/* Events or empty state */}
               {isLoading ? (
                 <AgendaSkeleton />
               ) : events.length === 0 ? (

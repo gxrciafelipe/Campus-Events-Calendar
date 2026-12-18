@@ -23,7 +23,8 @@ interface FlyerInputProps {
   onChange: (change: FlyerChange) => void;
 }
 
-const PICTURE = 'block h-auto max-h-80 w-auto max-w-full rounded-control bg-bg-subtle';
+// At most half the screen tall, so the buttons under the preview stay in reach.
+const PICTURE = 'block h-auto max-h-[50dvh] w-auto max-w-full rounded-control bg-bg-subtle';
 
 function releasePreview(change: FlyerChange) {
   if (change.kind === 'replace') URL.revokeObjectURL(change.previewUrl);

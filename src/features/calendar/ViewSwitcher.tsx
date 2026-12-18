@@ -6,7 +6,8 @@ interface ViewSwitcherProps {
   onChange: (view: CalendarView) => void;
 }
 
-const BASE = 'min-h-12 min-w-16 rounded-control px-4 text-body font-medium select-none';
+// One weight in both states, so the labels do not shift when the view changes.
+const BASE = 'min-h-12 min-w-12 rounded-control px-4 text-body font-medium select-none';
 
 export function ViewSwitcher({ view, onChange }: ViewSwitcherProps) {
   return (
@@ -21,9 +22,7 @@ export function ViewSwitcher({ view, onChange }: ViewSwitcherProps) {
             onClick={() => onChange(option)}
             className={[
               BASE,
-              active
-                ? 'bg-primary font-semibold text-on-primary'
-                : 'bg-bg-subtle text-text hover:opacity-80',
+              active ? 'bg-primary text-on-primary' : 'bg-bg-subtle text-text hover:opacity-80',
             ].join(' ')}
           >
             {VIEW_LABELS[option]}

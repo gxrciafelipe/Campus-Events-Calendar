@@ -8,7 +8,10 @@ interface FlyerProps {
   height: number;
 }
 
-/** A full-bleed flyer. Reserves its aspect ratio, lazy-loads, fades in once and hides if it cannot load. */
+/**
+ * A full-bleed flyer. Reserves its aspect ratio, lazy-loads, shows once fully loaded (no fade: only
+ * three things animate, see DESIGN.md) and hides if it cannot load.
+ */
 export function Flyer({ title, src, width, height }: FlyerProps) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -27,7 +30,7 @@ export function Flyer({ title, src, width, height }: FlyerProps) {
         onLoad={() => setLoaded(true)}
         onError={() => setFailed(true)}
         className={[
-          'block h-full w-full object-contain transition-opacity duration-[180ms] ease-out',
+          'block h-full w-full object-contain',
           loaded ? 'opacity-100' : 'opacity-0',
         ].join(' ')}
       />

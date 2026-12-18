@@ -29,7 +29,7 @@ export function EventChip({ event, going, past, tabbable }: EventChipProps) {
       <span
         aria-hidden="true"
         className={[
-          'h-[6px] w-[6px] shrink-0 rounded-full',
+          'size-(--dot-size) shrink-0 rounded-full',
           orgColorClasses(event.organization.color_key).dot,
         ].join(' ')}
       />

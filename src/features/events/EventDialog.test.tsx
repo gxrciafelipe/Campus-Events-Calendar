@@ -107,7 +107,7 @@ describe('EventDialog', () => {
       expect(image.parentElement).toHaveStyle({ aspectRatio: '800 / 1000' });
     });
 
-    it('fades in once it has loaded', async () => {
+    it('appears once it has loaded, without a fade (only three things animate)', async () => {
       renderDialog(makeDetail());
       const image = await screen.findByRole('img', { name: 'Flyer for Movie night' });
       expect(image).toHaveClass('opacity-0');
@@ -115,6 +115,7 @@ describe('EventDialog', () => {
       fireEvent.load(image);
 
       expect(image).toHaveClass('opacity-100');
+      expect(image.className).not.toMatch(/transition|duration-/);
     });
 
     it('shows no image and no placeholder for an event without a flyer', async () => {

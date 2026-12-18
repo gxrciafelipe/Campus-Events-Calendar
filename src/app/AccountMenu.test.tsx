@@ -74,12 +74,14 @@ describe('AccountMenu, signed in', () => {
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
   });
 
-  it('closes on Escape', async () => {
+  it('closes on Escape and returns focus to the Account button', async () => {
     renderMenu(signedIn('user'));
     fireEvent.click(await screen.findByRole('button', { name: 'Account' }));
-    expect(screen.getByRole('link', { name: 'Profile' })).toBeInTheDocument();
-    fireEvent.keyDown(document, { key: 'Escape' });
+    const profile = screen.getByRole('link', { name: 'Profile' });
+    profile.focus();
+    fireEvent.keyDown(profile, { key: 'Escape' });
     expect(screen.queryByRole('link', { name: 'Profile' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Account' })).toHaveFocus();
   });
 
   it('signs out from the menu', async () => {

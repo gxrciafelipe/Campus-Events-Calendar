@@ -36,6 +36,9 @@
   --space-8: 32px;
   --space-12: 48px;
 
+  /* The organization dot on chips, day dots and labels (DESIGN.md: "the 6px dot"). */
+  --dot-size: 6px;
+
   /* Radius */
   --corner-control: 6px;
   --corner-container: 12px;

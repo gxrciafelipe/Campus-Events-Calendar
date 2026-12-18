@@ -15,7 +15,8 @@ export function Toast({ message, onDismiss }: ToastProps) {
         type="button"
         aria-label="Dismiss"
         onClick={onDismiss}
-        className="inline-flex size-12 shrink-0 items-center justify-center rounded-control text-text-muted hover:bg-bg"
+        // Inset 4px into the toast's 12px corner: radius 12 − 4.
+        className="inline-flex size-12 shrink-0 items-center justify-center rounded-[calc(var(--corner-container)-var(--space-1))] text-text-muted hover:bg-bg"
       >
         <Icon icon={X} />
       </button>

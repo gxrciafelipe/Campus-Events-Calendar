@@ -37,7 +37,7 @@ export function ProfilePage() {
           <EditDisplayName displayName={profile.data.display_name} />
         ) : (
           <div role="status" aria-busy="true" aria-label="Loading your name">
-            <Skeleton className="h-6 w-48" />
+            <Skeleton className="h-6 w-1/3" />
           </div>
         )}
       </section>

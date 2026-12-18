@@ -12,7 +12,7 @@ export function OrgLabel({ organization }: OrgLabelProps) {
     <span className="inline-flex items-center gap-2 text-secondary font-medium">
       <span
         aria-hidden="true"
-        className={['h-[6px] w-[6px] shrink-0 rounded-full', colors.dot].join(' ')}
+        className={['size-(--dot-size) shrink-0 rounded-full', colors.dot].join(' ')}
       />
       <span className={colors.text}>{organization.label}</span>
     </span>

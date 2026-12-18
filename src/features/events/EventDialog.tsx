@@ -31,8 +31,13 @@ const CONTENT = [
   'md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-dialog md:pb-0 md:animate-dialog-in',
 ].join(' ');
 
+// Inset 8px into the dialog's 16px corner, so its radius is 16 − 8 (nested radius).
 const CLOSE_BUTTON =
-  'absolute right-2 top-2 z-10 inline-flex min-h-12 min-w-12 items-center justify-center rounded-full bg-bg text-text select-none hover:bg-bg-subtle active:opacity-80 dark:bg-bg-subtle dark:hover:bg-bg';
+  'absolute right-2 top-2 z-10 inline-flex min-h-12 min-w-12 items-center justify-center rounded-[calc(var(--corner-dialog)-var(--space-2))] bg-bg text-text select-none hover:bg-bg-subtle active:opacity-80 dark:bg-bg-subtle dark:hover:bg-bg';
+
+// Below 768px the Going button stays pinned to the sheet's bottom edge until it scrolls into place.
+const GOING_SLOT =
+  'sticky bottom-0 -mx-4 flex flex-col gap-2 bg-bg px-4 py-2 dark:bg-bg-subtle md:static md:mx-0 md:bg-transparent md:p-0 md:dark:bg-transparent';
 
 /** The event popup. Mounted means open: the route decides when it is shown. */
 export function EventDialog({ id, onClose }: EventDialogProps) {
@@ -109,7 +114,10 @@ interface DetailRowProps {
 function DetailRow({ icon, label, children }: DetailRowProps) {
   return (
     <div className="flex items-start gap-3">
-      <Icon icon={icon} size={20} aria-hidden className="mt-[2px] shrink-0 text-text-muted" />
+      {/* As tall as one 24px body line, so the 20px icon centers on the first line of text. */}
+      <span aria-hidden="true" className="flex h-6 shrink-0 items-center text-text-muted">
+        <Icon icon={icon} size={20} />
+      </span>
       <dt className="sr-only">{label}</dt>
       <dd className="m-0 min-w-0 text-body text-pretty">{children}</dd>
     </div>
@@ -128,7 +136,7 @@ function EventDetails({ event }: { event: EventDetail }) {
   return (
     <article className="flex flex-col">
       {cancelled ? (
-        <p className="bg-bg-subtle py-3 pl-4 pr-12 text-body font-semibold dark:bg-bg">
+        <p className="bg-bg-subtle py-3 pl-4 pr-12 text-body font-medium dark:bg-bg">
           This event was cancelled
         </p>
       ) : null}
@@ -150,7 +158,7 @@ function EventDetails({ event }: { event: EventDetail }) {
             <OrgLabel organization={event.organization} />
           </div>
         </div>
-        <div data-slot="going" className="flex flex-col gap-2">
+        <div data-slot="going" className={GOING_SLOT}>
           <GoingButton event={event} />
           <AttendeeCount count={event.going_count} />
         </div>

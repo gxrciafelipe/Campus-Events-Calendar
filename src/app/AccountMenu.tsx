@@ -4,8 +4,9 @@ import { Skeleton } from '../components/ui';
 import { useProfile, useSession, useSignOut } from '../features/auth';
 
 const LINK_CLASS = 'inline-flex min-h-12 items-center px-2 text-primary underline';
+// Items sit 8px inside the 12px menu corner, so their radius is 12 − 8.
 const MENU_ITEM_CLASS =
-  'inline-flex min-h-12 w-full items-center rounded-control px-3 text-left text-primary underline-offset-2 hover:underline';
+  'inline-flex min-h-12 w-full items-center rounded-[calc(var(--corner-container)-var(--space-2))] px-3 text-left text-primary underline-offset-2 hover:underline';
 
 /** Header entry point: a Sign in link when signed out, an Account menu when signed in. */
 export function AccountMenu() {
@@ -13,7 +14,7 @@ export function AccountMenu() {
   const location = useLocation();
 
   if (session.status === 'loading') {
-    return <Skeleton className="h-6 w-16" />;
+    return <Skeleton className="h-6 w-12" />;
   }
 
   if (session.status === 'signed-out') {
@@ -31,12 +32,13 @@ export function AccountMenu() {
 function SignedInMenu() {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
   const profile = useProfile();
   const signOut = useSignOut();
   const isAdmin = profile.data?.role === 'admin';
 
-  // Closes on Escape and on any press outside the menu.
+  // Closes on Escape, returning focus to the Account button, and on any press outside the menu.
   useEffect(() => {
     if (!open) {
       return;
@@ -49,6 +51,7 @@ function SignedInMenu() {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         setOpen(false);
+        triggerRef.current?.focus();
       }
     }
     document.addEventListener('pointerdown', handlePointerDown);
@@ -62,6 +65,7 @@ function SignedInMenu() {
   return (
     <div ref={containerRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         aria-expanded={open}
         aria-controls={menuId}
@@ -73,7 +77,7 @@ function SignedInMenu() {
       {open ? (
         <div
           id={menuId}
-          className="absolute right-0 top-full z-10 mt-2 flex min-w-48 flex-col gap-1 rounded-container bg-bg-subtle p-2"
+          className="absolute right-0 top-full z-10 mt-2 flex w-max max-w-2xs flex-col gap-1 rounded-container bg-bg-subtle p-2"
         >
           <Link to="/profile" className={MENU_ITEM_CLASS} onClick={() => setOpen(false)}>
             Profile

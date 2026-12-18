@@ -75,11 +75,13 @@ describe('WeekView', () => {
     expect(screen.getByText('Sat')).toBeInTheDocument();
   });
 
-  it('marks today with a filled circle', async () => {
+  it('marks today with a filled circle and aria-current', async () => {
     renderWeek('/week/2026-03-17'); // Tuesday, but today is Sunday March 15
-    // Find the circle with today's date (15)
+    // Find the circle with today's date (15). Its text uses the token that pairs with --primary.
     const circles = screen.getAllByText('15');
-    expect(circles[0]).toHaveClass('bg-primary', 'text-white');
+    expect(circles[0]).toHaveClass('bg-primary', 'text-on-primary');
+    expect(screen.getByRole('heading', { name: 'Sun 15' })).toHaveAttribute('aria-current', 'date');
+    expect(screen.getByRole('heading', { name: 'Mon 16' })).not.toHaveAttribute('aria-current');
   });
 
   it('shows events for each day on its row', async () => {
