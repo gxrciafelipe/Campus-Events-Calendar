@@ -1,10 +1,18 @@
 import { useMemo, useState } from 'react';
 import { Button, ErrorState, Skeleton } from '../../components/ui';
 import { useProfile, useSignOut } from '../auth';
+import { AttendedSection } from './AttendedSection';
+import { BadgesSection } from './BadgesSection';
 import { EditDisplayName } from './EditDisplayName';
 import { EventListSection } from './EventListSection';
 import { OrganizationsSection } from './OrganizationsSection';
-import { useGoingEvents, useHostingEvents, useMyOrganizations } from './queries';
+import {
+  useAttendedEvents,
+  useGoingEvents,
+  useHostingEvents,
+  useMyBadges,
+  useMyOrganizations,
+} from './queries';
 
 /** The signed-in user's page: name, upcoming events they are going to, and, for org members, what they host. */
 export function ProfilePage() {
@@ -15,6 +23,8 @@ export function ProfilePage() {
   const organizations = useMyOrganizations();
   const isMember = (organizations.data?.length ?? 0) > 0;
   const hosting = useHostingEvents(isMember);
+  const attended = useAttendedEvents();
+  const badges = useMyBadges();
 
   const goingIds = useMemo(() => new Set(going.data?.map((event) => event.id)), [going.data]);
 
@@ -77,6 +87,24 @@ export function ProfilePage() {
           now={now}
         />
       ) : null}
+
+      <AttendedSection
+        events={attended.data}
+        isError={attended.isError}
+        onRetry={() => {
+          void attended.refetch();
+        }}
+        now={now}
+      />
+
+      <BadgesSection
+        badges={badges.data}
+        verifiedCount={attended.data?.length}
+        isError={badges.isError}
+        onRetry={() => {
+          void badges.refetch();
+        }}
+      />
 
       <div className="flex flex-col items-start gap-2">
         <Button variant="secondary" loading={signOut.isPending} onClick={() => signOut.mutate()}>
