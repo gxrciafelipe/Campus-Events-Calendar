@@ -39,7 +39,8 @@ export function FirstVisitNotice() {
       className="flex flex-col items-start gap-3 bg-bg-subtle px-4 py-4"
     >
       <p className="max-w-prose text-body text-pretty">{INDEPENDENCE_NOTICE}</p>
-      <Button variant="primary" onClick={handleDismiss}>
+      {/* Secondary: the notice must not compete with the calendar or the screen's one primary action. */}
+      <Button variant="secondary" onClick={handleDismiss}>
         Got it
       </Button>
     </section>

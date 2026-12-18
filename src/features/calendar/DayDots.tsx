@@ -18,7 +18,7 @@ export function DayDots({ events }: DayDotsProps) {
         <span
           key={event.id}
           className={[
-            'h-[6px] w-[6px] rounded-full',
+            'size-(--dot-size) rounded-full',
             orgColorClasses(event.organization.color_key).dot,
           ].join(' ')}
         />

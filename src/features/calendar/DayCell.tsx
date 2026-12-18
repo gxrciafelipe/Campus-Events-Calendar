@@ -81,7 +81,7 @@ export function DayCell({
         className={[
           'inline-flex h-6 w-6 items-center justify-center self-center rounded-full text-secondary tabular-nums md:self-start',
           today
-            ? 'bg-primary font-semibold text-on-primary'
+            ? 'bg-primary font-medium text-on-primary'
             : inMonth
               ? 'text-text'
               : 'text-text-muted',

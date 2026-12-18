@@ -84,7 +84,7 @@ export function HostPicker({
             >
               <input
                 type="checkbox"
-                className="size-5 shrink-0 accent-primary"
+                className="size-4 shrink-0 accent-primary"
                 checked={selected.includes(choice.userId)}
                 onChange={(event) =>
                   onChange(

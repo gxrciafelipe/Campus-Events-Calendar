@@ -34,8 +34,8 @@ function messageFor(code: string | null, retryFailed: boolean): string {
 function Loading() {
   return (
     <div aria-busy="true" aria-label="Signing you in" className="flex flex-col gap-4">
-      <Skeleton className="h-8 w-48" />
-      <Skeleton className="h-12 w-64" />
+      <Skeleton className="h-8 w-1/3" />
+      <Skeleton className="h-12 w-1/2" />
     </div>
   );
 }

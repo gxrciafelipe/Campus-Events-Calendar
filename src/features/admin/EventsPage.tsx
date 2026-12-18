@@ -106,9 +106,13 @@ export function EventsPage() {
           aria-busy="true"
           className="flex flex-col gap-4"
         >
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
+          {[0, 1, 2].map((row) => (
+            <div key={row} className="flex flex-col gap-1">
+              <Skeleton className="h-6 w-1/2" />
+              <Skeleton className="h-4 w-1/4" />
+              <Skeleton className="h-4 w-1/3" />
+            </div>
+          ))}
         </div>
       ) : query.isError ? (
         <ErrorState

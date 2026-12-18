@@ -63,7 +63,7 @@ export function MembershipEditor({ user, organizations, onClose }: MembershipEdi
                 >
                   <input
                     type="checkbox"
-                    className="size-5 shrink-0 accent-primary"
+                    className="size-4 shrink-0 accent-primary"
                     checked={member.has(organization.id)}
                     disabled={archived}
                     onChange={(event) => {
