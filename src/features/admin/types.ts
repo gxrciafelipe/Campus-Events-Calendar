@@ -39,6 +39,34 @@ export interface MembershipChange {
   organizationId: string;
 }
 
+/** The statuses an event can have, as the list filter offers them. */
+export const EVENT_STATUSES = ['draft', 'published', 'cancelled'] as const;
+export type EventStatus = (typeof EVENT_STATUSES)[number];
+
+/** One row of the admin event list: any status, any organization. */
+export interface AdminEvent {
+  id: string;
+  title: string;
+  starts_at: string;
+  ends_at: string;
+  status: string;
+  location: string;
+  organization: { name: string; label: string; color_key: string };
+}
+
+/** One page of the event list and how many events match in all. */
+export interface AdminEventsPage {
+  events: AdminEvent[];
+  total: number;
+}
+
+/** What the event list is showing: an optional organization and status, and a 1-based page. */
+export interface EventsFilter {
+  organizationId: string | null;
+  status: EventStatus | null;
+  page: number;
+}
+
 export type AdminErrorKind = 'duplicate-name' | 'permission' | 'network' | 'unknown';
 
 /** Every failure from the admin queries and writes, so views can render a specific message. */

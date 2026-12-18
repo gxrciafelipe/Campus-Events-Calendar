@@ -4,7 +4,9 @@ import {
   addMonths,
   buildDayParam,
   buildMonthParam,
+  campusInstant,
   dayOfMonth,
+  defaultEventTimes,
   dayRange,
   formatLongDate,
   formatDayLabel,
@@ -13,18 +15,22 @@ import {
   formatTimeRange,
   formatWeekTitle,
   formatWeekdayShort,
+  formatZoneName,
   groupEventsByDay,
   isSameDay,
   isToday,
   isTodayKey,
   isValidDayKey,
   isValidMonthKey,
+  isValidTimeKey,
   monthGrid,
+  oneHourLater,
   parseDayParam,
   parseMonthParam,
   startOfWeekKey,
   toDayKey,
   toMonthKey,
+  toTimeKey,
   weekDays,
   weekRange,
 } from './dates';
@@ -418,6 +424,76 @@ describe('groupEventsByDay', () => {
   it('skips events with unreadable dates and returns an empty map for no events', () => {
     expect(groupEventsByDay([event('bad', 'nope', 'nope')]).size).toBe(0);
     expect(groupEventsByDay([]).size).toBe(0);
+  });
+});
+
+describe('clock times typed into forms', () => {
+  it.each([
+    ['00:00', true],
+    ['09:05', true],
+    ['23:59', true],
+    ['24:00', false],
+    ['9:05', false],
+    ['12:60', false],
+    ['noon', false],
+    ['', false],
+  ])('isValidTimeKey(%j) is %s', (value, expected) => {
+    expect(isValidTimeKey(value)).toBe(expected);
+  });
+
+  it.each([
+    // [day, time, expected UTC instant]
+    ['2026-03-10', '10:00', '2026-03-10T14:00:00.000Z'], // EDT, UTC-4
+    ['2026-01-15', '10:00', '2026-01-15T15:00:00.000Z'], // EST, UTC-5
+    ['2026-03-08', '01:59', '2026-03-08T06:59:00.000Z'], // last minute before spring forward
+    ['2026-03-08', '03:00', '2026-03-08T07:00:00.000Z'], // first minute after it
+    ['2026-03-08', '02:30', '2026-03-08T07:30:00.000Z'], // does not exist: read as after the jump
+    ['2026-11-01', '00:30', '2026-11-01T04:30:00.000Z'], // still EDT
+    ['2026-11-01', '03:00', '2026-11-01T08:00:00.000Z'], // after falling back, EST
+  ])('campusInstant(%s, %s) is %s', (day, time, expected) => {
+    expect(campusInstant(day, time)?.toISOString()).toBe(expected);
+  });
+
+  it.each([
+    ['2026-02-30', '10:00'],
+    ['not a day', '10:00'],
+    ['2026-03-10', '25:00'],
+    ['2026-03-10', ''],
+  ])('campusInstant(%j, %j) is null', (day, time) => {
+    expect(campusInstant(day, time)).toBeNull();
+  });
+
+  it('reads back the clock time an instant shows on campus', () => {
+    expect(toTimeKey(new Date('2026-03-10T14:00:00Z'))).toBe('10:00');
+    expect(toTimeKey(new Date('2026-01-15T15:05:00Z'))).toBe('10:05');
+    expect(toTimeKey(new Date('2026-03-11T03:30:00Z'))).toBe('23:30');
+  });
+
+  it.each([
+    ['09:00', '10:00'],
+    ['18:30', '19:30'],
+    ['22:59', '23:59'],
+    ['23:00', '23:59'],
+    ['23:30', '23:59'],
+    ['not a time', 'not a time'],
+  ])('oneHourLater(%s) is %s', (time, expected) => {
+    expect(oneHourLater(time)).toBe(expected);
+  });
+
+  it.each([
+    ['2026-03-10T14:20:00Z', '2026-03-10', '11:00', '12:00'],
+    ['2026-03-10T14:00:00Z', '2026-03-10', '11:00', '12:00'],
+    ['2026-03-11T02:10:00Z', '2026-03-10', '23:00', '23:59'],
+    ['2026-03-11T03:30:00Z', '2026-03-11', '00:00', '01:00'],
+  ])('defaultEventTimes(%s) is %s from %s to %s', (now, date, start, end) => {
+    expect(defaultEventTimes(new Date(now))).toEqual({ date, start, end });
+  });
+
+  it.each([
+    ['2026-07-01T16:00:00Z', 'Eastern Daylight Time'],
+    ['2026-01-15T16:00:00Z', 'Eastern Standard Time'],
+  ])('names the campus zone at %s: %s', (instant, name) => {
+    expect(formatZoneName(new Date(instant))).toBe(name);
   });
 });
 

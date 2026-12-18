@@ -25,7 +25,7 @@ export interface SupabaseMockOptions {
   rows?: Record<string, QueryResult>;
   /** What `from(table).update(values).eq()` resolves with. Defaults to success. */
   updates?: Record<string, QueryResult>;
-  /** What `from(table).insert(values)` resolves with. Defaults to success. A function lets a test hold the write open. */
+  /** What `from(table).insert(values)` resolves with, awaited directly or through `.select().single()`. Defaults to success. A function lets a test hold the write open or answer per call. */
   inserts?: Record<string, WriteResult>;
   /** What `from(table).delete().eq()...` resolves with. Same shape as `inserts`. */
   deletes?: Record<string, WriteResult>;
@@ -132,7 +132,15 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
       ) => Promise.resolve(result).then(onFulfilled, onRejected),
       insert: (values: unknown) => {
         insertCalls.push([table, values]);
-        return settle(options.inserts?.[table]);
+        const run = () => settle(options.inserts?.[table]);
+        return {
+          // Awaited directly, or asked for the new row first, like the real insert builder.
+          then: (
+            onFulfilled: (value: QueryResult) => unknown,
+            onRejected?: (reason: unknown) => unknown,
+          ) => run().then(onFulfilled, onRejected),
+          select: () => ({ single: run }),
+        };
       },
       delete: () => {
         const filters: Array<[string, unknown]> = [];

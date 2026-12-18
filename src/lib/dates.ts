@@ -133,6 +133,73 @@ export function startOfDayInstant(key: DayKey): Date {
 }
 
 // ---------------------------------------------------------------------------
+// Clock times typed into forms
+
+export type TimeKey = string;
+
+const TIME_KEY_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const HOUR_MS = 60 * 60 * 1000;
+const LAST_MINUTE: TimeKey = '23:59';
+
+/** Whether a string is a real `HH:mm` clock time on a 24-hour clock. */
+export function isValidTimeKey(value: string | null | undefined): value is TimeKey {
+  return typeof value === 'string' && TIME_KEY_PATTERN.test(value);
+}
+
+/** The `HH:mm` clock time an instant shows on campus. */
+export function toTimeKey(instant: Date): TimeKey {
+  return format(instant, 'HH:mm', { in: zone });
+}
+
+/**
+ * The instant a campus day and clock time name, or null when either is not valid. A time that
+ * does not exist because clocks jump forward is read as the moment after the jump.
+ */
+export function campusInstant(day: DayKey, time: TimeKey): Date | null {
+  const dayMatch = DAY_KEY_PATTERN.exec(day);
+  const timeMatch = TIME_KEY_PATTERN.exec(time);
+  if (!dayMatch || !timeMatch || keyToUtcMs(day) === null) return null;
+  const instant = new TZDate(
+    Number(dayMatch[1]),
+    Number(dayMatch[2]) - 1,
+    Number(dayMatch[3]),
+    Number(timeMatch[1]),
+    Number(timeMatch[2]),
+    CAMPUS_TIME_ZONE,
+  );
+  return new Date(instant.getTime());
+}
+
+/** One hour after a clock time, stopping at 23:59 because an event form covers a single day. */
+export function oneHourLater(time: TimeKey): TimeKey {
+  const match = TIME_KEY_PATTERN.exec(time);
+  if (!match) return time;
+  const minutes = Number(match[1]) * 60 + Number(match[2]) + 60;
+  if (minutes >= 24 * 60) return LAST_MINUTE;
+  return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+}
+
+/** A new event's starting point: the next full hour on campus, lasting one hour. */
+export function defaultEventTimes(now: Date = new Date()): {
+  date: DayKey;
+  start: TimeKey;
+  end: TimeKey;
+} {
+  const next = new Date(Math.floor(now.getTime() / HOUR_MS) * HOUR_MS + HOUR_MS);
+  const start = toTimeKey(next);
+  return { date: toDayKey(next), start, end: oneHourLater(start) };
+}
+
+/** "Eastern Daylight Time" or "Eastern Standard Time": the campus zone's name at that moment. */
+export function formatZoneName(instant: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: CAMPUS_TIME_ZONE,
+    timeZoneName: 'long',
+  }).formatToParts(instant);
+  return parts.find((part) => part.type === 'timeZoneName')?.value ?? CAMPUS_TIME_ZONE;
+}
+
+// ---------------------------------------------------------------------------
 // Route params. Invalid input falls back to today (or the month of today).
 
 /** Parse a `yyyy-mm` route param; anything invalid becomes the current campus month. */
