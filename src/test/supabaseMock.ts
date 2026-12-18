@@ -71,7 +71,7 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
   const updateCalls: Array<[string, unknown]> = [];
   const insertCalls: Array<[string, unknown]> = [];
   const deleteCalls: Array<{ table: string; filters: Array<[string, unknown]> }> = [];
-  /** Every `select`, `lt`, `gt`, `order`, `in`, `or` and `range` call, in order, tagged with its table. */
+  /** Every `select`, `lt`, `gt`, `order`, `in`, `or`, `is` and `range` call, in order, tagged with its table. */
   const queryCalls: Array<{ table: string; method: string; args: unknown[] }> = [];
   const rpcCalls: Array<{ name: string; args: unknown }> = [];
 
@@ -123,6 +123,7 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
       order: record('order'),
       in: record('in'),
       or: record('or'),
+      is: record('is'),
       range: record('range'),
       eq: (column: string, value: unknown) => {
         eqCalls.push([column, value]);

@@ -408,6 +408,29 @@ describe('route guards', () => {
     expect(await screen.findByLabelText('Title')).toHaveValue('Movie night');
   });
 
+  it('shows the open reports to an admin at /admin/reports', async () => {
+    renderGuarded('/admin/reports', {
+      ...adminSupabase(),
+      tables: {
+        ...adminSupabase().tables,
+        event_reports: { data: [], error: null, count: 0 },
+      },
+    });
+    expect(await screen.findByRole('heading', { level: 2, name: 'Reports' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Reports' })).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByText('No open reports.')).toBeInTheDocument();
+  });
+
+  it('renders not-found at /admin/reports for a user who is not an admin', async () => {
+    renderGuarded('/admin/reports', {
+      initialSession: makeSession(makeUser({ user_metadata: { display_name_confirmed: true } })),
+      tables: { profiles: { data: userRow, error: null } },
+    });
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
+    ).toBeInTheDocument();
+  });
+
   it('renders not-found at /admin/events/new for a user who is not an admin', async () => {
     renderGuarded('/admin/events/new', {
       initialSession: makeSession(makeUser({ user_metadata: { display_name_confirmed: true } })),

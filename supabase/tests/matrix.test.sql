@@ -393,8 +393,23 @@ $$, :admin);
 
 -- 25 to 29: later phases -------------------------------------------------------------------------
 
-select tests.todo_row('M25', 'report an event', :signed_in, 'T37');
-select tests.todo_row('M26', 'read reports', :admin, 'T37');
+select tests.matrix_row('M25', 'report A''s event', $$
+  insert into public.event_reports (event_id, reason)
+  values (tests.id('published event'), 'The place on this event is wrong.')
+$$, :signed_in);
+
+-- Someone outside the columns has reported, so there is a report to read and resolve.
+insert into public.event_reports (event_id, reporter_id, reason)
+values (
+  tests.id('cancelled event'), tests.id('co-host in A and B'), 'This event was never cancelled.'
+);
+select tests.matrix_row('M26', 'read reports', $$
+  select reason from public.event_reports where event_id = tests.id('cancelled event')
+$$, :admin);
+select tests.matrix_row('M26', 'resolve a report', $$
+  update public.event_reports set resolved_at = now()
+  where event_id = tests.id('cancelled event') and resolved_at is null
+$$, :admin);
 select tests.todo_row(
   'M27', 'request attendance for themselves at A''s event',
   array['user', 'member of B', 'member of A', 'admin'], 'T42'

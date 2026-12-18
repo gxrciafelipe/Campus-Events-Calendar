@@ -28,6 +28,9 @@ export const UsersPage = lazy(() =>
 export const EventsPage = lazy(() =>
   import('../features/admin/EventsPage').then((m) => ({ default: m.EventsPage })),
 );
+export const ReportsPage = lazy(() =>
+  import('../features/admin/ReportsPage').then((m) => ({ default: m.ReportsPage })),
+);
 export const EventFormPage = lazy(() =>
   import('../features/admin/EventFormPage').then((m) => ({ default: m.EventFormPage })),
 );

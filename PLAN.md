@@ -213,7 +213,7 @@ A trigger on `attendance_verifications` recounts the student's verified events a
 ### Later tables
 
 - Phase 3: `attendance_requests` (`event_id`, `user_id` as PK, `status` pending / accepted / declined, `created_at`, `decided_by`, `decided_at`). One request per person per event. Accepting is done through a function that sets the status and inserts the verification in one transaction.
-- Phase 2: `event_reports` (`event_id`, `reporter_id`, `reason`, `created_at`, `resolved_at`).
+- Phase 2: `event_reports` (`id`, `event_id`, `reporter_id`, `reason` 10–500 chars, `created_at`, `resolved_at`). One open report per person per event (partial unique index); a new one is allowed once the earlier one is resolved. Clients write only `event_id` and `reason`; the reporter is `auth.uid()`. Only the admin reads reports and writes `resolved_at`, which the database stamps and never clears. Reports go with their event; a deleted account leaves its reports with a null reporter.
 - Phase 4: `push_subscriptions` (`user_id`, `endpoint`, keys, `platform`), `notification_settings` (`user_id`, `push_enabled`, `email_enabled`), `reminder_log` (`event_id`, `user_id`, `channel`, `sent_at`, unique on the first three: the idempotency key).
 - Phase 5: `instagram_posts` (`url`, `sort_order`, `added_by`).
 

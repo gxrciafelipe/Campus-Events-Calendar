@@ -63,6 +63,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"event_reports": {
+                  Row: {
+                    "created_at": string,"event_id": string,"id": string,"reason": string,"reporter_id": string | null,"resolved_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"event_id": string,"id"?: string,"reason": string,"reporter_id"?: string | null,"resolved_at"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"event_id"?: string,"id"?: string,"reason"?: string,"reporter_id"?: string | null,"resolved_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "event_reports_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_reports_reporter_id_fkey"
+      columns: ["reporter_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"events": {
                   Row: {
                     "category_id": string,"created_at": string,"created_by": string | null,"description": string,"ends_at": string,"flyer_height": number | null,"flyer_path": string | null,"flyer_width": number | null,"going_count": number,"id": string,"location": string,"organization_id": string,"starts_at": string,"status": string,"title": string,"updated_at": string
