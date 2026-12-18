@@ -60,6 +60,9 @@ export function useToggleGoing(eventId: string) {
   const inFlight = useRef(false);
 
   const mutation = useMutation<undefined, EventsQueryError, Change>({
+    // Run the write even while offline so it fails at once with the standard inline error,
+    // instead of waiting for a connection. There is no offline write queue.
+    networkMode: 'always',
     mutationFn: async ({ going }) => {
       if (userId === null) throw toEventsQueryError(new Error('Not signed in'));
       if (going) {

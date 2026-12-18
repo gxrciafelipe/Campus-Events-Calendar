@@ -7,13 +7,15 @@ import { createAppRouter } from './router';
 
 interface AppProps {
   client: AppSupabaseClient;
+  /** Keep calendar data on this device for offline use. */
+  persistCache?: boolean;
 }
 
-export function App({ client }: AppProps) {
+export function App({ client, persistCache = false }: AppProps) {
   const [router] = useState(createAppRouter);
 
   return (
-    <Providers client={client}>
+    <Providers client={client} persistCache={persistCache}>
       <ToastProvider>
         <RouterProvider router={router} />
       </ToastProvider>

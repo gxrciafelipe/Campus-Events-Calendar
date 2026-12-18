@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { QueryClient } from '@tanstack/react-query';
+import type { Query, QueryClient } from '@tanstack/react-query';
 import type { InstantRange } from '../../lib/dates';
+import { PERSIST_MAX_AGE_MS } from '../../lib/queryClient';
+import { isOnline } from '../../lib/useOnlineStatus';
 import type { AppSupabaseClient } from '../../lib/supabase';
 import { useSession, useSupabase } from '../auth';
 import { EventsQueryError, toEventsQueryError } from './types';
@@ -25,6 +27,11 @@ export const queryKeys = {
   /** Whether one user is going to one event. */
   going: (userId: string, eventId: string) => ['events', 'going', userId, eventId] as const,
 };
+
+/** Range queries are the ones saved on the device so recently viewed months render offline. */
+export function isEventRangeQuery(query: Query): boolean {
+  return query.queryKey[0] === queryKeys.all[0] && query.queryKey[1] === 'range';
+}
 
 /** Keep in step with `EventListItem`. */
 export const LIST_COLUMNS =
@@ -89,10 +96,22 @@ export async function fetchEvent(client: AppSupabaseClient, id: string): Promise
   }
 }
 
-/** Only dropped connections are worth a retry; permission and not-found answers will not change. */
+/**
+ * Only dropped connections are worth a retry; permission and not-found answers will not change.
+ * While the browser is offline a retry cannot succeed and would leave the view loading, so the
+ * error shows at once.
+ */
 function retryNetworkOnce(failureCount: number, error: Error): boolean {
-  return error instanceof EventsQueryError && error.kind === 'network' && failureCount < 1;
+  return (
+    error instanceof EventsQueryError && error.kind === 'network' && failureCount < 1 && isOnline()
+  );
 }
+
+/**
+ * Try the request even when the browser says it is offline: saved data then stays on screen and
+ * a month that was never saved fails with an error instead of waiting for a connection.
+ */
+const OFFLINE_FIRST = 'offlineFirst' as const;
 
 /** The signed-in user's id, null when signed out, `undefined` while the session loads. */
 function useUserId(): string | null | undefined {
@@ -109,6 +128,9 @@ export function useEventsInRange(range: InstantRange) {
   return useQuery<EventsInRange, EventsQueryError>({
     queryKey: queryKeys.range(userId ?? null, range),
     enabled: userId !== undefined,
+    networkMode: OFFLINE_FIRST,
+    // Kept in memory as long as it is saved on the device, so it is not dropped mid-session.
+    gcTime: PERSIST_MAX_AGE_MS,
     retry: retryNetworkOnce,
     queryFn: () => fetchEventsInRange(client, userId ?? null, range),
   });
@@ -121,6 +143,7 @@ export function useEvent(id: string | undefined) {
   return useQuery<EventDetail, EventsQueryError>({
     queryKey: queryKeys.detail(id ?? ''),
     enabled: id !== undefined && id !== '',
+    networkMode: OFFLINE_FIRST,
     retry: retryNetworkOnce,
     queryFn: () => fetchEvent(client, id ?? ''),
   });
@@ -134,6 +157,7 @@ export function useIsGoing(eventId: string) {
   return useQuery<boolean, EventsQueryError>({
     queryKey: queryKeys.going(userId ?? ANONYMOUS, eventId),
     enabled: userId !== null,
+    networkMode: OFFLINE_FIRST,
     retry: retryNetworkOnce,
     queryFn: async () => {
       if (userId === null) return false;
@@ -177,6 +201,7 @@ function prefetchRange(
 ) {
   return queryClient.prefetchQuery({
     queryKey: queryKeys.range(userId, range),
+    gcTime: PERSIST_MAX_AGE_MS,
     queryFn: () => fetchEventsInRange(client, userId, range),
   });
 }

@@ -11,6 +11,6 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <App client={getSupabase()} />
+    <App client={getSupabase()} persistCache />
   </StrictMode>,
 );

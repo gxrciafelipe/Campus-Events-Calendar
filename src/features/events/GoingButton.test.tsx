@@ -1,6 +1,6 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeEventDetail, makeEventListItem } from '../../test/eventFixtures';
 import { renderWithProviders } from '../../test/renderWithProviders';
 import { makeSession } from '../../test/supabaseMock';
@@ -69,6 +69,10 @@ async function findEnabled(name: string) {
   return button;
 }
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe('GoingButton', () => {
   describe('not going', () => {
     it('shows "I\'m going" with the count', async () => {
@@ -120,6 +124,24 @@ describe('GoingButton', () => {
         expect(screen.getByRole('button', { name: 'Going' })).toBeInTheDocument();
       });
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('fails with the standard inline error while offline, instead of waiting to be sent', async () => {
+      renderGoing(
+        {},
+        { inserts: { rsvps: { data: null, error: { message: 'TypeError: Failed to fetch' } } } },
+      );
+      const button = await findEnabled("I'm going");
+
+      vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+      act(() => {
+        window.dispatchEvent(new Event('offline'));
+      });
+      fireEvent.click(button);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save. Try again.");
+      expect(screen.getByRole('button', { name: "I'm going" })).toBeInTheDocument();
+      expect(screen.getByText('3 going')).toBeInTheDocument();
     });
 
     it('rolls back and says so when the write fails', async () => {

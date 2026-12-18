@@ -1,13 +1,73 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import type { Plugin } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
+import { createManifest, FLYER_CACHE, isFlyerRequest, readTokenColor } from './src/lib/pwa.ts';
+
+const tokensCss = readFileSync(new URL('./src/styles/tokens.css', import.meta.url), 'utf8');
+
+/** Fills the browser-chrome colors in index.html from the design tokens. */
+const themeColors: Plugin = {
+  name: 'theme-colors',
+  transformIndexHtml: {
+    order: 'pre',
+    handler: (html) =>
+      html
+        .replaceAll('__THEME_COLOR_LIGHT__', readTokenColor(tokensCss, '--bg', 'light'))
+        .replaceAll('__THEME_COLOR_DARK__', readTokenColor(tokensCss, '--bg', 'dark')),
+  },
+};
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    themeColors,
+    VitePWA({
+      // The page asks the person before it swaps in a new version: see UpdatePrompt.
+      registerType: 'prompt',
+      manifest: createManifest(tokensCss),
+      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      workbox: {
+        // The app shell. Supabase API calls are cross-origin and have no runtime route, so the
+        // worker never caches them; event data is cached by TanStack Query instead.
+        globPatterns: ['**/*.{js,css,html,woff2,png,svg}'],
+        // Only the Latin font subsets: the rest load on demand and are not worth the install size.
+        globIgnores: ['**/inter-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2'],
+        navigateFallback: 'index.html',
+        cleanupOutdatedCaches: true,
+        runtimeCaching: [
+          {
+            urlPattern: isFlyerRequest,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: FLYER_CACHE.name,
+              expiration: {
+                maxEntries: FLYER_CACHE.maxEntries,
+                maxAgeSeconds: FLYER_CACHE.maxAgeSeconds,
+                purgeOnQuotaError: true,
+              },
+              // Plain <img> loads of another origin come back opaque (status 0).
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
+      },
+    }),
+  ],
   test: {
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    alias: {
+      // The real module exists only inside a Vite build with the PWA plugin.
+      'virtual:pwa-register/react': fileURLToPath(
+        new URL('./src/test/pwaRegisterStub.ts', import.meta.url),
+      ),
+    },
   },
 });

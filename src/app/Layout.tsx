@@ -3,6 +3,8 @@ import { APP_NAME } from '../lib/config';
 import { AccountMenu } from './AccountMenu';
 import { FirstVisitNotice } from './FirstVisitNotice';
 import { Footer } from './Footer';
+import { OfflineNotice } from './OfflineNotice';
+import { UpdatePrompt } from './UpdatePrompt';
 
 export function Layout() {
   return (
@@ -13,6 +15,8 @@ export function Layout() {
         </Link>
         <AccountMenu />
       </header>
+      <OfflineNotice />
+      <UpdatePrompt />
       <FirstVisitNotice />
       <main className="flex-1 px-4 py-6">
         <Outlet />
