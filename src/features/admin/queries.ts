@@ -7,6 +7,7 @@ import { AdminQueryError, toAdminQueryError } from './types';
 import type {
   AdminEventsPage,
   AdminOrganization,
+  AdminReport,
   AdminUser,
   AdminUsersPage,
   EventsFilter,
@@ -32,6 +33,10 @@ export const queryKeys = {
       filter.status,
       filter.page,
     ] as const,
+  /** Every report query starts here, so resolving one refreshes both the list and the count. */
+  reports: ['admin', 'reports'] as const,
+  openReports: ['admin', 'reports', 'open'] as const,
+  openReportCount: ['admin', 'reports', 'open-count'] as const,
 };
 
 export async function fetchOrganizations(client: AppSupabaseClient): Promise<AdminOrganization[]> {
@@ -374,5 +379,76 @@ export function useAdminEvents(filter: EventsFilter) {
     retry: retryNetworkOnce,
     placeholderData: keepPreviousData,
     queryFn: () => fetchAdminEvents(client, filter),
+  });
+}
+
+export async function fetchOpenReports(client: AppSupabaseClient): Promise<AdminReport[]> {
+  try {
+    const { data, error } = await client
+      .from('event_reports')
+      .select(
+        'id, reason, created_at, event:events(id, title, starts_at, ends_at, organization:organizations(name, label, color_key)), reporter:profiles(display_name)',
+      )
+      .is('resolved_at', null)
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true });
+    if (error) throw toAdminQueryError(error);
+    return data satisfies AdminReport[];
+  } catch (error) {
+    throw toAdminQueryError(error);
+  }
+}
+
+/** Reports nobody has resolved yet, oldest first: the order they should be handled in. */
+export function useOpenReports() {
+  const client = useSupabase();
+
+  return useQuery<AdminReport[], AdminQueryError>({
+    queryKey: queryKeys.openReports,
+    retry: retryNetworkOnce,
+    queryFn: () => fetchOpenReports(client),
+  });
+}
+
+/** How many reports are open. Asks only for the number, not the rows. */
+export function useOpenReportCount() {
+  const client = useSupabase();
+
+  return useQuery<number, AdminQueryError>({
+    queryKey: queryKeys.openReportCount,
+    retry: retryNetworkOnce,
+    queryFn: async () => {
+      const { count, error } = await client
+        .from('event_reports')
+        .select('id', { count: 'exact', head: true })
+        .is('resolved_at', null);
+      if (error) throw toAdminQueryError(error);
+      return count ?? 0;
+    },
+  });
+}
+
+/** Marks one report resolved. Resolving one that is already resolved is harmless. */
+export function useResolveReport() {
+  const client = useSupabase();
+  const queryClient = useQueryClient();
+
+  return useMutation<undefined, AdminQueryError, { id: string }>({
+    mutationFn: async ({ id }) => {
+      // Any time will do: the database records its own.
+      const { error } = await client
+        .from('event_reports')
+        .update({ resolved_at: new Date().toISOString() })
+        .eq('id', id);
+      if (error) throw toAdminQueryError(error);
+      return undefined;
+    },
+    onSuccess: (_result, { id }) => {
+      // Off the list at once; the refetch then brings the list and the nav count up to date.
+      queryClient.setQueryData<AdminReport[]>(queryKeys.openReports, (reports) =>
+        reports?.filter((report) => report.id !== id),
+      );
+      void queryClient.invalidateQueries({ queryKey: queryKeys.reports });
+    },
   });
 }

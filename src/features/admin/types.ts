@@ -67,6 +67,22 @@ export interface EventsFilter {
   page: number;
 }
 
+/** One open report in the admin queue, with the event it is about and who sent it. */
+export interface AdminReport {
+  id: string;
+  reason: string;
+  created_at: string;
+  event: {
+    id: string;
+    title: string;
+    starts_at: string;
+    ends_at: string;
+    organization: { name: string; label: string; color_key: string };
+  };
+  /** Null once the reporter's account is gone. */
+  reporter: { display_name: string } | null;
+}
+
 export type AdminErrorKind = 'duplicate-name' | 'permission' | 'network' | 'unknown';
 
 /** Every failure from the admin queries and writes, so views can render a specific message. */

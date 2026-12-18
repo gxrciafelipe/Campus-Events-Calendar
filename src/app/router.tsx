@@ -21,6 +21,7 @@ import {
   OrgEventsPage,
   OrgsLayout,
   ProfilePage,
+  ReportsPage,
   SignInPage,
   UsersPage,
 } from './lazyRoutes';
@@ -114,6 +115,7 @@ export const routes: RouteObject[] = [
               { path: 'events', element: withSkeleton(<EventsPage />, <ListSkeleton />) },
               { path: 'events/new', element: withSkeleton(<EventFormPage />, <FormSkeleton />) },
               { path: 'events/:id', element: withSkeleton(<EventFormPage />, <FormSkeleton />) },
+              { path: 'reports', element: withSkeleton(<ReportsPage />, <ListSkeleton />) },
             ],
           },
           { path: '/admin/*', element: <NotFound /> },

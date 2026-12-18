@@ -14,6 +14,7 @@ import { Flyer } from './Flyer';
 import { GoingButton } from './GoingButton';
 import { OrgLabel } from './OrgLabel';
 import { useCanManageEvent, useEvent, useFlyerUrl } from './queries';
+import { ReportEvent } from './ReportEvent';
 
 interface EventDialogProps {
   id: string;
@@ -200,6 +201,8 @@ function EventDetails({ event }: { event: EventDetail }) {
         <div data-slot="export">
           <AddToCalendar event={event} />
         </div>
+        {/* Keyed by event, so a half-written report never carries over to another event. */}
+        <ReportEvent key={event.id} eventId={event.id} />
       </div>
     </article>
   );

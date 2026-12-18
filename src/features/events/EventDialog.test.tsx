@@ -77,6 +77,27 @@ describe('EventDialog', () => {
     });
   });
 
+  describe('report action', () => {
+    it('sits at the very bottom of the dialog, after the add-to-calendar actions', async () => {
+      renderDialogAs(false);
+      const dialog = await screen.findByRole('dialog', { name: 'Movie night' });
+      const report = await within(dialog).findByRole('button', { name: 'Report' });
+
+      const exportSlot = dialog.querySelector('[data-slot="export"]');
+      expect(exportSlot).not.toBeNull();
+      if (exportSlot) expect(follows(exportSlot, report)).toBe(true);
+      const article = within(dialog).getByRole('article');
+      expect(article.lastElementChild?.lastElementChild).toBe(report);
+    });
+
+    it('is not offered to a signed-out visitor', async () => {
+      renderDialogAs(null);
+      await screen.findByRole('dialog', { name: 'Movie night' });
+
+      expect(screen.queryByRole('button', { name: 'Report' })).not.toBeInTheDocument();
+    });
+  });
+
   it('shows a skeleton while the event loads', () => {
     renderDialog(makeDetail());
 
