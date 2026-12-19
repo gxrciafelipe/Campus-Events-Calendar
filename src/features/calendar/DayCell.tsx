@@ -13,6 +13,8 @@ interface DayCellProps {
   inMonth: boolean;
   today: boolean;
   selected: boolean;
+  /** Tinted: the selected day, or today when no day is selected. */
+  highlighted: boolean;
   /** Narrow screens: dots instead of chips, and no links inside the cell. */
   compact: boolean;
   events: readonly EventListItem[];
@@ -36,6 +38,7 @@ export function DayCell({
   inMonth,
   today,
   selected,
+  highlighted,
   compact,
   events,
   goingIds,
@@ -73,7 +76,7 @@ export function DayCell({
       }}
       className={[
         'flex min-h-12 min-w-0 flex-col gap-1 border-e border-line p-1 -outline-offset-2 md:p-2',
-        selected ? 'bg-bg-subtle' : '',
+        highlighted ? 'bg-tint' : '',
       ].join(' ')}
     >
       <span

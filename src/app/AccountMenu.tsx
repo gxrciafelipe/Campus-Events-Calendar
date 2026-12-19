@@ -4,7 +4,9 @@ import { Skeleton } from '../components/ui';
 import { useProfile, useSession, useSignOut } from '../features/auth';
 import { useMemberships } from '../features/orgs';
 
-const LINK_CLASS = 'inline-flex min-h-12 items-center px-2 text-primary underline';
+// Both header entries sit on the brand bar, so they use its colors, focus ring included.
+const LINK_CLASS =
+  'inline-flex min-h-12 items-center px-2 text-on-brand underline focus-visible:outline-on-brand';
 // Items sit 8px inside the 12px menu corner, so their radius is 12 − 8.
 const MENU_ITEM_CLASS =
   'inline-flex min-h-12 w-full items-center rounded-[calc(var(--corner-container)-var(--space-2))] px-3 text-left text-primary underline-offset-2 hover:underline';

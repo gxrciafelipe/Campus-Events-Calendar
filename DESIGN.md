@@ -4,12 +4,12 @@ Binding for every UI task. If a task and this file disagree, this file wins; rai
 
 ## Palette
 
-Blue is the brand and action color. Yellow is the **one accent** and means exactly one thing: "you are going". Nothing else is yellow. Tokens are CSS variables; components never contain raw hex values.
+Blue is the brand and action color: it fills the header bar, colors page and section headings, tints the highlighted day and marks every action. Yellow is the **one accent** and means exactly one thing: "you are going". Nothing else is yellow. Tokens are CSS variables; components never contain raw hex values.
 
 | Token           | Light     | Dark      | Use                                                  |
 | --------------- | --------- | --------- | ---------------------------------------------------- |
 | `--bg`          | `#FFFFFF` | `#0E1218` | Page                                                 |
-| `--bg-subtle`   | `#F3F5F8` | `#171C24` | Dialog on dark, selected day, skeletons              |
+| `--bg-subtle`   | `#F3F5F8` | `#171C24` | Dialog on dark, menus, skeletons                     |
 | `--text`        | `#141A22` | `#E9EDF3` | Body, titles                                         |
 | `--text-muted`  | `#566072` | `#9BA5B6` | Secondary text, days outside the month               |
 | `--line`        | `#D5DAE3` | `#2C3440` | Hairlines between grid days only                     |
@@ -20,8 +20,11 @@ Blue is the brand and action color. Yellow is the **one accent** and means exact
 | `--on-accent`   | `#141A22` | `#141A22` | Text and icon on `--accent`                          |
 | `--accent-edge` | `#947900` | `#FFD200` | 1px edge of accent fills on light backgrounds        |
 | `--danger`      | `#B3261E` | `#FF9C94` | Errors, destructive confirm                          |
+| `--brand`       | `#0E4C90` | `#123C6E` | Header bar                                           |
+| `--on-brand`    | `#FFFFFF` | `#FFFFFF` | Text, links and focus ring on `--brand`              |
+| `--tint`        | `#EDF3FB` | `#16253A` | Highlighted day in the month grid                    |
 
-Checked contrast (WCAG AA): text 17.5:1 light / 16.0:1 dark; muted 6.3 / 7.6; primary on bg 8.6 / 9.3; on-accent on accent 12.1. Yellow on white is 1.45:1, so yellow is never text, never an icon and never a border on a light background. Dark mode follows `prefers-color-scheme`; every screen is checked in both.
+Checked contrast (WCAG AA): text 17.5:1 light / 16.0:1 dark; muted 6.3 / 7.6; primary on bg 8.6 / 9.3 (also the heading color); on-accent on accent 12.1; on-brand on brand 8.6 / 11.1. On `--tint`: text 15.7 / 13.1, muted 5.7 / 6.2, primary 7.7 / 7.6. Yellow on white is 1.45:1, so yellow is never text, never an icon and never a border on a light background. Dark mode follows `prefers-color-scheme`; every screen is checked in both.
 
 ## Organization label colors
 
@@ -34,7 +37,7 @@ Organizations are data, so their color is a key chosen by the admin from this fi
 | `purple`  | `#6B3FA0` | `#C3A6F2` |     | `brown`           | `#7A4A21` | `#E0B48C` |
 | `magenta` | `#A3246F` | `#F29AC8` |     | `slate` (default) | `#4A5568` | `#B4BECD` |
 
-All are at least 5.7:1 on `--bg` and `--bg-subtle` in their mode. Used as label text color and as the 6px dot on calendar chips. No tinted pill backgrounds.
+All are at least 5.7:1 on `--bg` and `--bg-subtle` in their mode, and 5.6:1 on `--tint`. Used as label text color and as the 6px dot on calendar chips. No tinted pill backgrounds.
 
 ## Type
 
@@ -44,6 +47,7 @@ All are at least 5.7:1 on `--bg` and `--bg-subtle` in their mode. Used as label 
 - `text-wrap: balance` on titles and headings; `text-wrap: pretty` on descriptions. Event titles clamp to 2 lines in lists, 1 line in month chips, never clamp in the dialog.
 - Monospace (`ui-monospace` stack) only for code-like data (IDs, codes).
 - Weight 600 is for titles and the primary button label. No bold words inside sentences.
+- Page and section headings (`h1`, `h2`) are `--primary`. Smaller headings and body text are `--text`.
 
 ## Spacing, radius, elevation
 
@@ -62,10 +66,11 @@ Every component implements all listed states. Every async view has **loading** (
 
 | Component                          | States and rules                                                                                                                                                                                                                                                                                                                         |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Header                             | solid `--brand` bar: the app name and the account entry, in `--on-brand`, with an `--on-brand` focus ring. Nothing else lives in it.                                                                                                                                                                                                     |
 | Button (primary, secondary, quiet) | default, hover, active, focus-visible (2px `--primary` ring, 2px offset), disabled, loading (label stays, spinner replaces icon). One primary button per screen.                                                                                                                                                                         |
 | Going button                       | not going: primary fill, label "I'm going" · going: `--accent` fill with `--accent-edge`, check icon, label "Going" · pending: optimistic, no spinner · error: reverts, inline message "Couldn't save. Try again." · signed out: label "Sign in to mark going" · ended or cancelled: disabled. The most prominent element in the dialog. |
 | Attendee count                     | "12 going", tabular numerals, hidden at 0 until the first RSVP ("Be the first to go").                                                                                                                                                                                                                                                   |
-| Month grid                         | 7 columns, Sunday first. Day cell: default, today (number in a `--primary` filled circle), selected, outside month (muted), has-more ("+3").                                                                                                                                                                                             |
+| Month grid                         | 7 columns, Sunday first. Day cell: default, today (number in a `--primary` filled circle), highlighted (`--tint` fill: the selected day, or today while no day is selected), outside month (muted), has-more ("+3").                                                                                                                     |
 | Event chip (≥768px)                | org dot, start time, title on one line. States: default, hover, focus, going (small `--accent` square at the right edge, dark-on-accent check), cancelled (struck title, muted), past (muted).                                                                                                                                           |
 | Day dots (<768px)                  | up to 3 org dots per day, then "+n". Tapping a day selects it and lists its events under the grid.                                                                                                                                                                                                                                       |
 | Event row (agenda)                 | time range, title, org label, place; going marker at right. Same states as chip.                                                                                                                                                                                                                                                         |

@@ -32,9 +32,10 @@ export interface WebManifest {
   icons: Array<{ src: string; sizes: string; type: string; purpose: 'any' | 'maskable' }>;
 }
 
-/** The manifest. Both colors are the page background token: header and body share it. */
+/** The manifest. The theme color is the header bar's, the splash background the page's. */
 export function createManifest(tokensCss: string): WebManifest {
   const background = readTokenColor(tokensCss, '--bg', 'light');
+  const brand = readTokenColor(tokensCss, '--brand', 'light');
   return {
     id: '/',
     name: APP_NAME,
@@ -44,7 +45,7 @@ export function createManifest(tokensCss: string): WebManifest {
     start_url: '/',
     scope: '/',
     display: 'standalone',
-    theme_color: background,
+    theme_color: brand,
     background_color: background,
     icons: [
       { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

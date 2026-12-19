@@ -11,15 +11,15 @@ import { createManifest, FLYER_CACHE, isFlyerRequest, readTokenColor } from './s
 
 const tokensCss = readFileSync(new URL('./src/styles/tokens.css', import.meta.url), 'utf8');
 
-/** Fills the browser-chrome colors in index.html from the design tokens. */
+/** Fills the browser-chrome colors in index.html from the design tokens: the header bar's blue. */
 const themeColors: Plugin = {
   name: 'theme-colors',
   transformIndexHtml: {
     order: 'pre',
     handler: (html) =>
       html
-        .replaceAll('__THEME_COLOR_LIGHT__', readTokenColor(tokensCss, '--bg', 'light'))
-        .replaceAll('__THEME_COLOR_DARK__', readTokenColor(tokensCss, '--bg', 'dark')),
+        .replaceAll('__THEME_COLOR_LIGHT__', readTokenColor(tokensCss, '--brand', 'light'))
+        .replaceAll('__THEME_COLOR_DARK__', readTokenColor(tokensCss, '--brand', 'dark')),
   },
 };
 
