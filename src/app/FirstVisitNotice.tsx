@@ -5,7 +5,7 @@ import { INDEPENDENCE_NOTICE } from '../lib/config';
 const STORAGE_KEY = 'independence-notice-dismissed';
 
 // Storage can throw (blocked cookies, private mode); the notice then lasts for the session only.
-function wasDismissed(): boolean {
+export function wasNoticeDismissed(): boolean {
   try {
     return window.localStorage.getItem(STORAGE_KEY) === '1';
   } catch {
@@ -21,8 +21,8 @@ function rememberDismissal() {
   }
 }
 
-export function FirstVisitNotice() {
-  const [dismissed, setDismissed] = useState(wasDismissed);
+export function FirstVisitNotice({ onDismiss }: { onDismiss?: () => void }) {
+  const [dismissed, setDismissed] = useState(wasNoticeDismissed);
 
   if (dismissed) {
     return null;
@@ -31,6 +31,7 @@ export function FirstVisitNotice() {
   function handleDismiss() {
     rememberDismissal();
     setDismissed(true);
+    onDismiss?.();
   }
 
   return (
