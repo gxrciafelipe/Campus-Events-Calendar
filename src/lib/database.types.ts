@@ -231,6 +231,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"notification_settings": {
+                  Row: {
+                    "email_enabled": boolean,"push_enabled": boolean,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "email_enabled"?: boolean,"push_enabled"?: boolean,"user_id"?: string
+                  }
+                  Update: {
+                    "email_enabled"?: boolean,"push_enabled"?: boolean,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notification_settings_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"organizations": {
                   Row: {
                     "color_key": string,"created_at": string,"id": string,"is_archived": boolean,"label": string,"name": string
@@ -258,6 +278,52 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"push_subscriptions": {
+                  Row: {
+                    "auth_key": string,"created_at": string,"endpoint": string,"id": string,"p256dh": string,"platform": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "auth_key": string,"created_at"?: string,"endpoint": string,"id"?: string,"p256dh": string,"platform"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "auth_key"?: string,"created_at"?: string,"endpoint"?: string,"id"?: string,"p256dh"?: string,"platform"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "push_subscriptions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"reminder_log": {
+                  Row: {
+                    "channel": string,"event_id": string,"sent_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "channel": string,"event_id": string,"sent_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "channel"?: string,"event_id"?: string,"sent_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reminder_log_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reminder_log_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"rsvps": {
                   Row: {
@@ -373,6 +439,11 @@ isOneToOne: false
 "person_profile":
 { Args: { "person_id": string }; Returns: {
               "display_name": string,"id": string,"show_attended": boolean
+            }[]
+                           },
+"reminders_due":
+{ Args: { "day"?: string }; Returns: {
+              "event_id": string,"user_id": string
             }[]
                            }
           }
