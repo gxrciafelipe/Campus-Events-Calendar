@@ -7,11 +7,12 @@ import type { Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { configDefaults, defineConfig } from 'vitest/config';
 import { fillSupabaseOrigin, supabaseOrigin } from './src/lib/headers.ts';
+import { APP_TAGLINE } from './src/lib/config.ts';
 import { createManifest, FLYER_CACHE, isFlyerRequest, readTokenColor } from './src/lib/pwa.ts';
 
 const tokensCss = readFileSync(new URL('./src/styles/tokens.css', import.meta.url), 'utf8');
 
-/** Fills the browser-chrome colors in index.html from the design tokens: the header bar's blue. */
+/** Fills the browser-chrome colors and the meta description in index.html from the design tokens and config. */
 const themeColors: Plugin = {
   name: 'theme-colors',
   transformIndexHtml: {
@@ -19,7 +20,8 @@ const themeColors: Plugin = {
     handler: (html) =>
       html
         .replaceAll('__THEME_COLOR_LIGHT__', readTokenColor(tokensCss, '--brand', 'light'))
-        .replaceAll('__THEME_COLOR_DARK__', readTokenColor(tokensCss, '--brand', 'dark')),
+        .replaceAll('__THEME_COLOR_DARK__', readTokenColor(tokensCss, '--brand', 'dark'))
+        .replaceAll('__APP_DESCRIPTION__', APP_TAGLINE),
   },
 };
 
