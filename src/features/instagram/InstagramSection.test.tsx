@@ -1,6 +1,12 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderWithProviders } from '../../test/renderWithProviders';
 import { InstagramSection } from './InstagramSection';
+
+const supabase = {
+  initialSession: null,
+  tables: { instagram_posts: { data: [], error: null } },
+};
 
 const config = vi.hoisted(() => ({ accounts: [] as { handle: string; url: string }[] }));
 
@@ -26,7 +32,7 @@ describe('InstagramSection', () => {
 
   it('shows the heading, the ownership sentence and one link per account in order', () => {
     config.accounts = ACCOUNTS;
-    render(<InstagramSection />);
+    renderWithProviders(<InstagramSection />, { supabase });
 
     expect(screen.getByRole('heading', { level: 2, name: 'Instagram' })).toBeInTheDocument();
     expect(
@@ -44,7 +50,7 @@ describe('InstagramSection', () => {
   });
 
   it('is hidden entirely when no account is configured', () => {
-    const { container } = render(<InstagramSection />);
+    const { container } = renderWithProviders(<InstagramSection />, { supabase });
     expect(container).toBeEmptyDOMElement();
     expect(screen.queryByRole('heading', { name: 'Instagram' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();

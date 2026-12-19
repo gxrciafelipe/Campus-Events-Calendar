@@ -561,6 +561,24 @@ select tests.matrix_row('M29', 'read another user''s badges when shown', $$
   select name from public.person_badges(tests.id('student')) where name = 'First event'
 $$, :signed_in);
 
+select tests.matrix_row('M30', 'add an Instagram post', $$
+  insert into public.instagram_posts (url, sort_order)
+  values ('https://www.instagram.com/p/MatrixNew1/', 1)
+$$, :admin);
+-- Someone outside the columns added a post, so there is one to read, move and remove.
+insert into public.instagram_posts (url, sort_order)
+values ('https://www.instagram.com/p/MatrixOld1/', 2);
+select tests.matrix_row('M30', 'read the Instagram posts', $$
+  select url from public.instagram_posts where url = 'https://www.instagram.com/p/MatrixOld1/'
+$$, array['visitor', 'user', 'member of B', 'member of A', 'host', 'admin']);
+select tests.matrix_row('M30', 'reorder an Instagram post', $$
+  update public.instagram_posts set sort_order = 3
+  where url = 'https://www.instagram.com/p/MatrixOld1/'
+$$, :admin);
+select tests.matrix_row('M30', 'remove an Instagram post', $$
+  delete from public.instagram_posts where url = 'https://www.instagram.com/p/MatrixOld1/'
+$$, :admin);
+
 -- One line per cell, on stderr, where the test runner lets it through.
 select string_agg(line, E'\n' order by id) as report from tests.report \gset
 \warn :report

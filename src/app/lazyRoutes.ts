@@ -34,6 +34,9 @@ export const EventsPage = lazy(() =>
 export const ReportsPage = lazy(() =>
   import('../features/admin/ReportsPage').then((m) => ({ default: m.ReportsPage })),
 );
+export const InstagramPostsPage = lazy(() =>
+  import('../features/admin/InstagramPostsPage').then((m) => ({ default: m.InstagramPostsPage })),
+);
 export const EventFormPage = lazy(() =>
   import('../features/admin/EventFormPage').then((m) => ({ default: m.EventFormPage })),
 );

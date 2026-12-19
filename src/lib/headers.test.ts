@@ -27,8 +27,12 @@ describe('public/_headers Content-Security-Policy', () => {
     expect(policy).not.toContain('wasm-unsafe-eval');
   });
 
-  it('allows scripts only from the site itself', () => {
-    expect(cspSources(policy, 'script-src')).toEqual(["'self'"]);
+  it('allows scripts only from the site itself and Instagram, whose embed loads on request', () => {
+    expect(cspSources(policy, 'script-src')).toEqual(["'self'", 'https://www.instagram.com']);
+  });
+
+  it('allows framing only of Instagram, for its post embeds', () => {
+    expect(cspSources(policy, 'frame-src')).toEqual(['https://www.instagram.com']);
   });
 
   it('falls back to the site itself for anything not named', () => {

@@ -32,6 +32,9 @@ export function AdminLayout() {
             'Reports'
           )}
         </NavLink>
+        <NavLink to="/admin/instagram" className={LINK_CLASS}>
+          Instagram
+        </NavLink>
       </nav>
       <Outlet />
     </div>

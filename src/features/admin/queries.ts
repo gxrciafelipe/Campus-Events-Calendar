@@ -3,6 +3,7 @@ import { removeFlyerFolder } from '../../lib/flyers';
 import type { AppSupabaseClient } from '../../lib/supabase';
 import { useSupabase } from '../auth';
 import { eventQueryKeys } from '../events';
+import { instagramPostKeys } from '../instagram';
 import { AdminQueryError, toAdminQueryError } from './types';
 import type {
   AdminEventsPage,
@@ -450,5 +451,54 @@ export function useResolveReport() {
       );
       void queryClient.invalidateQueries({ queryKey: queryKeys.reports });
     },
+  });
+}
+
+/** Saves a post at the end of the list. The address must already be in its canonical form. */
+export function useAddInstagramPost() {
+  const client = useSupabase();
+  const queryClient = useQueryClient();
+
+  return useMutation<undefined, AdminQueryError, { url: string; sortOrder: number }>({
+    mutationFn: async ({ url, sortOrder }) => {
+      const { error } = await client.from('instagram_posts').insert({ url, sort_order: sortOrder });
+      if (error) throw toAdminQueryError(error);
+      return undefined;
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: instagramPostKeys.all }),
+  });
+}
+
+export function useRemoveInstagramPost() {
+  const client = useSupabase();
+  const queryClient = useQueryClient();
+
+  return useMutation<undefined, AdminQueryError, { id: string }>({
+    mutationFn: async ({ id }) => {
+      const { error } = await client.from('instagram_posts').delete().eq('id', id);
+      if (error) throw toAdminQueryError(error);
+      return undefined;
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: instagramPostKeys.all }),
+  });
+}
+
+/** Gives each listed post the place it now has. Only posts whose place changed are written. */
+export function useReorderInstagramPosts() {
+  const client = useSupabase();
+  const queryClient = useQueryClient();
+
+  return useMutation<undefined, AdminQueryError, Array<{ id: string; sortOrder: number }>>({
+    mutationFn: async (places) => {
+      const results = await Promise.all(
+        places.map(({ id, sortOrder }) =>
+          client.from('instagram_posts').update({ sort_order: sortOrder }).eq('id', id),
+        ),
+      );
+      const failed = results.find((result) => result.error);
+      if (failed?.error) throw toAdminQueryError(failed.error);
+      return undefined;
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: instagramPostKeys.all }),
   });
 }
