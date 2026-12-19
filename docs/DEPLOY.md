@@ -378,6 +378,49 @@ In the same pull request, update `supabase/tests/flyer_cleanup.test.sql` (it che
 
 `npx supabase functions serve remove-old-flyers` serves it with the `FUNCTION_SECRET` from `supabase/functions/.env` (see [Running it locally](#running-it-locally)). Its tests run from `supabase/functions/remove-old-flyers` with `deno test`, `deno lint` and `deno check index.ts`, as in the `functions` CI job.
 
+## Account deletion
+
+People delete their own account from the bottom of the profile page (required by the app stores for apps with sign-up). The page calls the `delete-account` Edge Function, which:
+
+1. takes the account only from the caller's access token, which the Auth server verifies (a bad, expired or signed-out token gets 401);
+2. refuses with 409, naming the events, while the person is the only host of an upcoming published event (`public.account_deletion_blockers`);
+3. deletes the auth user with the service role. The database removes the profile, RSVPs, memberships, host rows, verifications, badges and reminder data, and keeps the events the person created (`PLAN.md` §6, row 31).
+
+### Deploy the function
+
+It needs no secret of its own: `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided by Supabase. Apply the migration first (`npx supabase db push --remote`), then:
+
+```bash
+npx supabase functions deploy delete-account
+```
+
+The deploy reads `supabase/config.toml`, which turns the gateway's JWT check off for this function: it checks the token itself, through the Auth server. **Edge Functions > delete-account** must show JWT verification off; if it does not, deploy again with `--no-verify-jwt`. Deploy the function before, or together with, the web deploy that shows the button; until then the button answers "Couldn't delete your account".
+
+### Check it
+
+Without a token it refuses, and deletes nothing:
+
+```bash
+curl -i -X POST https://<project-ref>.supabase.co/functions/v1/delete-account
+# HTTP/2 401  {"error":"unauthorized"}
+```
+
+To try it end to end, sign in with a throwaway Google account, mark an event as going, then delete the account from the profile page. The site goes back to the calendar signed out, the event's going count drops by one, and **Authentication > Users** no longer lists the account. **Edge Functions > delete-account > Logs** shows each call; the logs never contain ids, names or tokens.
+
+### Deleting an account for someone who cannot sign in
+
+The privacy page tells people who lost access to their Google account to email `CONTACT_EMAIL`. Check that the request comes from the address on the account, then delete the user under **Authentication > Users**. The same database rules apply: if the dashboard reports a database error, the person is the only host of an upcoming published event. See which ones in the **SQL Editor**:
+
+```sql
+select * from public.account_deletion_blockers('<user id>');
+```
+
+Add another host to each, or cancel it, then delete again.
+
+### Running it locally
+
+`npx supabase functions serve delete-account` serves it against the local stack; call it with a signed-in user's access token from the local site. Its tests run from `supabase/functions/delete-account` with `deno test`, `deno lint` and `deno check index.ts`, as in the `functions` CI job.
+
 ## When the Supabase project is paused
 
 A free project is paused after a week without activity. Over the summer this is expected. While it is paused the site loads, but events and sign-in fail.

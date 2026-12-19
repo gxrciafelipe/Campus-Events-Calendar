@@ -1,4 +1,5 @@
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
+import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
 import { vi } from 'vitest';
 import type { AppSupabaseClient } from '../lib/supabase';
 
@@ -10,6 +11,10 @@ export interface QueryResult {
 }
 
 export type WriteResult = QueryResult | (() => Promise<QueryResult>);
+
+/** How an Edge Function answers: an HTTP status and JSON body, or `'network'` when it cannot be reached. */
+export type FunctionAnswer = { status: number; body?: unknown } | 'network';
+export type FunctionResult = FunctionAnswer | (() => Promise<FunctionAnswer>);
 
 function settle(result: WriteResult | undefined): Promise<QueryResult> {
   const value = result ?? { data: null, error: null };
@@ -33,6 +38,8 @@ export interface SupabaseMockOptions {
   deletes?: Record<string, WriteResult>;
   /** What `rpc(name, args)` resolves with, per function. A function with no entry answers `false`. Same shape as `inserts`. */
   rpcs?: Record<string, WriteResult>;
+  /** What `functions.invoke(name)` answers, per function. Defaults to `{ status: 200, body: {} }`. */
+  functions?: Record<string, FunctionResult>;
   /** Paths already in the `flyers` bucket. */
   files?: string[];
   /** Errors returned by the auth calls. Each defaults to success. */
@@ -243,8 +250,31 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
     }),
   };
 
+  /**
+   * Answers like the real functions client: a 2xx gives `data`, any other status gives a
+   * FunctionsHttpError whose `context` is the response, and no connection a FunctionsFetchError.
+   */
+  const functionCalls: Array<{ name: string; options: unknown }> = [];
+  const invoke = vi.fn(async (name: string, invokeOptions?: unknown) => {
+    functionCalls.push({ name, options: invokeOptions });
+    const configured = options.functions?.[name] ?? { status: 200, body: {} };
+    const answer = typeof configured === 'function' ? await configured() : configured;
+    if (answer === 'network') {
+      return { data: null, error: new FunctionsFetchError(new TypeError('Failed to fetch')) };
+    }
+    if (answer.status >= 200 && answer.status < 300) {
+      return { data: answer.body ?? null, error: null };
+    }
+    const response = new Response(JSON.stringify(answer.body ?? {}), {
+      status: answer.status,
+      headers: { 'Content-Type': 'application/json' },
+    });
+    return { data: null, error: new FunctionsHttpError(response) };
+  });
+
   const client = {
     auth: { onAuthStateChange, signInWithOAuth, signOut, updateUser },
+    functions: { invoke },
     storage,
     from,
     rpc,
@@ -262,6 +292,7 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
     deleteCalls,
     queryCalls,
     rpcCalls,
+    functionCalls,
     storageState,
     storageCalls,
     signInWithOAuth,

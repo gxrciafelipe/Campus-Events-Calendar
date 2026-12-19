@@ -579,6 +579,19 @@ select tests.matrix_row('M30', 'remove an Instagram post', $$
   delete from public.instagram_posts where url = 'https://www.instagram.com/p/MatrixOld1/'
 $$, :admin);
 
+-- Row 31: a person deletes their own account through the delete-account Edge Function, which takes
+-- the account from their verified token and deletes it with the service role (its Deno tests). The
+-- database's part is that no client deletes an account directly, nor reads what stops a deletion.
+select tests.matrix_row('M31', 'delete their own account directly through the API', $$
+  delete from public.profiles where id = auth.uid()
+$$, :nobody);
+select tests.matrix_row('M31', 'list what stops their own account''s deletion', $$
+  select * from public.account_deletion_blockers(auth.uid())
+$$, :nobody);
+select tests.by_sql('M31', 'delete an account', $$
+  delete from auth.users where id = tests.id('user')
+$$);
+
 -- One line per cell, on stderr, where the test runner lets it through.
 select string_agg(line, E'\n' order by id) as report from tests.report \gset
 \warn :report

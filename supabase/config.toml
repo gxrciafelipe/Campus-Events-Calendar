@@ -424,6 +424,12 @@ verify_jwt = false
 [functions.remove-old-flyers]
 verify_jwt = false
 
+# Called by a signed-in user from the profile page. The function verifies the access token itself
+# through the Auth server (supabase/functions/delete-account/store.ts), which also works with the
+# project's asymmetric signing keys; the gateway's legacy JWT check is off.
+[functions.delete-account]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { CONTACT_EMAIL, INDEPENDENCE_NOTICE } from '../../lib/config';
 
 export function PrivacyPage() {
@@ -40,11 +41,31 @@ export function PrivacyPage() {
       <section className="flex flex-col gap-2">
         <h2 className="text-section font-semibold">Delete your data</h2>
         <p className="text-body text-pretty">
-          To delete your account and everything stored about you, email{' '}
+          Delete your account yourself, at any time, from the bottom of your{' '}
+          <Link to="/profile" className="text-primary underline">
+            profile
+          </Link>
+          . It takes effect at once and can&apos;t be undone.
+        </p>
+        <ul className="flex list-disc flex-col gap-1 pl-6 text-body">
+          <li>
+            Deleted: your email, your name, going marks, the events you were checked in to, your
+            badges, your organization memberships and your reminder settings.
+          </li>
+          <li>
+            Kept, without your name: events you created, attendance you confirmed as a host, and
+            reports you sent about an event.
+          </li>
+          <li>
+            If you&apos;re the only host of an upcoming event, add another host or cancel it first.
+          </li>
+        </ul>
+        <p className="text-body text-pretty">
+          If you can&apos;t sign in any more, email{' '}
           <a href={`mailto:${CONTACT_EMAIL}`} className="text-primary underline">
             {CONTACT_EMAIL}
           </a>{' '}
-          from the address on your account.
+          from the address on your account and the admin deletes it for you.
         </p>
       </section>
     </article>
