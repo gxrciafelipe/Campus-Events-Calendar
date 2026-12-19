@@ -406,6 +406,11 @@ isOneToOne: false
             "accept_attendance_request":
 { Args: { "event_id": string,"user_id": string }; Returns: string
                            },
+"account_deletion_blockers":
+{ Args: { "account_id": string }; Returns: {
+              "event_id": string,"starts_at": string,"title": string
+            }[]
+                           },
 "attendance_window":
 { Args: { "event_id": string }; Returns: unknown
                            },

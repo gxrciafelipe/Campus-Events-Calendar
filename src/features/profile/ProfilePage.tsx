@@ -4,6 +4,7 @@ import { useProfile, useSignOut } from '../auth';
 import { NotificationSettings } from '../notifications';
 import { AttendedSection } from './AttendedSection';
 import { BadgesSection } from './BadgesSection';
+import { DeleteAccount } from './DeleteAccount';
 import { EditDisplayName } from './EditDisplayName';
 import { EventListSection } from './EventListSection';
 import { OrganizationsSection } from './OrganizationsSection';
@@ -135,6 +136,8 @@ export function ProfilePage() {
           </p>
         ) : null}
       </div>
+
+      <DeleteAccount />
     </div>
   );
 }
