@@ -89,6 +89,47 @@ describe('push handlers', () => {
     expect(openWindow).not.toHaveBeenCalled();
   });
 
+  it('keeps the day of a digest on the notification', async () => {
+    const { listeners, showNotification } = loadWorker();
+    const waits: Array<Promise<unknown>> = [];
+
+    listeners.get('push')?.({
+      data: {
+        json: () => ({
+          title: 'Today: Career fair',
+          body: 'Starts at 10:00 AM · +2 more',
+          day: '2026-12-18',
+          eventId: ID,
+        }),
+      },
+      waitUntil: (promise: Promise<unknown>) => waits.push(promise),
+    });
+    await Promise.all(waits);
+
+    expect(showNotification).toHaveBeenCalledWith(
+      'Today: Career fair',
+      expect.objectContaining({ data: { day: '2026-12-18', eventId: ID } }),
+    );
+  });
+
+  it('opens the day view for a digest, even when it also names an event', async () => {
+    const { listeners, openWindow } = loadWorker();
+
+    await click(listeners, { day: '2026-12-18', eventId: ID });
+
+    expect(openWindow).toHaveBeenCalledWith('https://calendar.example.test/day/2026-12-18');
+  });
+
+  it('ignores a day that is not a day key', async () => {
+    const { listeners, openWindow } = loadWorker();
+
+    await click(listeners, { day: '../admin', eventId: ID });
+    await click(listeners, { day: '18/12/2026' });
+
+    expect(openWindow).toHaveBeenNthCalledWith(1, `https://calendar.example.test/event/${ID}`);
+    expect(openWindow).toHaveBeenNthCalledWith(2, 'https://calendar.example.test/');
+  });
+
   it('falls back to the calendar for an id that is not an event id', async () => {
     const { listeners, openWindow } = loadWorker();
 

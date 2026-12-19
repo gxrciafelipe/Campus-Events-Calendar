@@ -81,14 +81,15 @@ From a terminal, `gh api repos/<owner>/<repo> --jq .security_and_analysis` shows
    - **Build command**: `npm run build`
    - **Build output directory**: `dist`
    - **Node version**: set the environment variable `NODE_VERSION` to the version in `.nvmrc`.
-3. Under **Environment variables**, add these two, for both **Production** and **Preview**:
+3. Under **Environment variables**, add these, for both **Production** and **Preview**:
 
-   | Name                | Value                           |
-   | ------------------- | ------------------------------- |
-   | `VITE_SUPABASE_URL` | the Project URL from step 1     |
-   | `VITE_SUPABASE_KEY` | the publishable key from step 1 |
+   | Name                    | Value                                                                                                                                     |
+   | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+   | `VITE_SUPABASE_URL`     | the Project URL from step 1                                                                                                               |
+   | `VITE_SUPABASE_KEY`     | the publishable key from step 1                                                                                                           |
+   | `VITE_VAPID_PUBLIC_KEY` | the VAPID **public** key from [Same-day reminders](#same-day-reminders). Leave it out until then: the app shows reminders as unavailable. |
 
-   These are the only two variables the app reads. Adding anything else, especially a service-role key, is a mistake.
+   These are the only variables the app reads, and all three are public. Adding anything else, especially a service-role key or the VAPID private key, is a mistake.
 
 4. Choose **Save and Deploy**. The site goes live at `https://<project-name>.pages.dev`. Preview deploys are on by default: every pull request branch gets its own `https://<hash>.<project-name>.pages.dev` address, which is why step 7 lists the wildcard redirect URL.
 5. Note the final `*.pages.dev` address. Step 7 needs it.
@@ -132,6 +133,104 @@ No admin exists after the first deploy, and no client can grant the role: the `r
 2. Sign in with Google and mark an event as going.
 3. Create an organization and an event with a flyer as the admin, and check the flyer shows. If it does not, look for a "Refused to load the image" message in the browser console: it means `VITE_SUPABASE_URL` was wrong at build time.
 4. In the browser's developer tools, check the response headers of `/` include `Content-Security-Policy` with your Supabase host in `connect-src`.
+
+## Same-day reminders
+
+People who turn on "Push reminders on the day" get one web push at 08:00 campus time listing the events they are going to that day (`PLAN.md` §8). The `send-reminders` Edge Function sends it. It needs four secrets that live only in the Supabase dashboard, plus the public half of the VAPID key in Cloudflare.
+
+| Secret              | What it is                                                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `VAPID_PUBLIC_KEY`  | Public half of the key pair that signs every push. The same value as `VITE_VAPID_PUBLIC_KEY` in Cloudflare.                                            |
+| `VAPID_PRIVATE_KEY` | Private half. Never in the repo, never in a `VITE_` variable, never in Cloudflare.                                                                     |
+| `VAPID_SUBJECT`     | A contact for the push services: the site address, for example `https://campus-events-calendar.pages.dev`. It must start with `https://` or `mailto:`. |
+| `FUNCTION_SECRET`   | A long random string. Every call must send it in the `x-function-secret` header, or the function answers 401. The scheduler (T46) sends it too.        |
+
+Supabase gives the function `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` itself. Do not set them.
+
+### 1. Make the keys, once
+
+From the repo root:
+
+```bash
+npx web-push generate-vapid-keys
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+The first prints a public and a private key (nothing is added to the repo; `npx` only runs the tool). The second prints the function secret. Keep all three in your password manager.
+
+Put the four secrets in a file **outside the repo**, for example `~/campus-reminders.env`, so they never pass through your shell history or sit in the working tree:
+
+```bash
+VAPID_PUBLIC_KEY=<public key>
+VAPID_PRIVATE_KEY=<private key>
+VAPID_SUBJECT=https://<project-name>.pages.dev
+FUNCTION_SECRET=<random string>
+```
+
+### 2. Store the secrets and deploy the function
+
+```bash
+npx supabase secrets set --env-file ~/campus-reminders.env
+npx supabase secrets list
+npx supabase functions deploy send-reminders
+```
+
+`secrets list` shows the names (and digests), never the values. Delete the file afterwards if the password manager holds the values. The deploy reads `supabase/config.toml`, which turns the gateway's JWT check off for this function: callers prove themselves with `FUNCTION_SECRET` instead. The function's settings in the dashboard (**Edge Functions > send-reminders**) must show JWT verification off. If they do not, deploy again with `--no-verify-jwt`.
+
+### 3. Give the site the public key
+
+In Cloudflare, set `VITE_VAPID_PUBLIC_KEY` to the same public key, for Production and Preview (see [step 6](#6-create-the-cloudflare-pages-project)), and redeploy. The reminder toggle on the profile page then works.
+
+### 4. Check it
+
+Without the secret, the function refuses:
+
+```bash
+curl -i -X POST https://<project-ref>.supabase.co/functions/v1/send-reminders
+# HTTP/2 401  {"error":"unauthorized"}
+```
+
+With the secret, outside 08:00 campus time, it does nothing:
+
+```bash
+curl -i -X POST https://<project-ref>.supabase.co/functions/v1/send-reminders \
+  -H "x-function-secret: <FUNCTION_SECRET>"
+# {"status":"skipped","reason":"outside the reminder hour"}
+```
+
+To send today's digest now, add `{"force": true}` and the service-role key as a bearer token. Use the legacy `service_role` key from **Project Settings > API Keys** (the value the function receives as `SUPABASE_SERVICE_ROLE_KEY`). Paste it into a variable so it is not saved in your shell history:
+
+```bash
+read -rs SERVICE_ROLE_KEY   # paste, then Enter
+curl -i -X POST https://<project-ref>.supabase.co/functions/v1/send-reminders \
+  -H "x-function-secret: <FUNCTION_SECRET>" \
+  -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"force": true}'
+```
+
+The answer counts what happened: `users` with something due today, `notified` people who got at least one push, `delivered` pushes, `expired` subscriptions removed, and `failed` people who got nothing. A second call answers `"users": 0`: every reminder sent is written to `reminder_log`, so nobody gets the same event twice. Force needs both secrets: with only one it answers 403.
+
+To try it end to end: on your phone (installed to the Home Screen on iOS), turn the toggle on, mark an event today as going, then force a run. The notification opens that day in the calendar. **Edge Functions > send-reminders > Logs** shows each run. The logs never contain names, ids or endpoints.
+
+Nothing calls the function on a schedule yet. T46 adds the hourly job; the function itself only acts in the 08:00 campus hour, so the job can run every hour.
+
+### Rotating the secrets
+
+- `FUNCTION_SECRET`: set a new value with `secrets set`, and update the copy the scheduler uses (T46). Calls with the old one get 401.
+- The VAPID keys: only if the private key leaked. Every browser subscribed with the old public key stops receiving pushes, and the push services do not report this as expired. After setting new keys in both Supabase and Cloudflare, delete the old subscriptions in the **SQL Editor** with `delete from public.push_subscriptions;`. People then turn the toggle on again.
+
+### Running it locally
+
+For development, use a separate key pair and secret, never the production ones. Put the same four names in `supabase/functions/.env`, which git ignores (`.env*` in `.gitignore`; check with `git status`), with `VAPID_SUBJECT` set to the production site address or a `mailto:` address. Put the development public key in your own `.env` as `VITE_VAPID_PUBLIC_KEY`, then run:
+
+```bash
+npx supabase functions serve send-reminders
+```
+
+It reads `supabase/functions/.env` by itself. Calls go to `http://127.0.0.1:54321/functions/v1/send-reminders` with the same headers as above. The local `service_role` key is printed by `npx supabase status`.
+
+The function's tests need [Deno](https://docs.deno.com/runtime/getting_started/installation/) 2, or `npx deno` without installing it. From `supabase/functions/send-reminders`: `deno test`, `deno lint` and `deno check index.ts`. CI runs the same in the `functions` job.
 
 ## When the Supabase project is paused
 

@@ -413,6 +413,12 @@ deno_version = 2
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 
+# Called by the hourly scheduler, not by a signed-in user: the function checks the shared
+# FUNCTION_SECRET header itself (supabase/functions/send-reminders/handler.ts), so the gateway's
+# JWT check is off. Deploying reads this setting too.
+[functions.send-reminders]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327
