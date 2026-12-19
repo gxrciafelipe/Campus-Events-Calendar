@@ -419,6 +419,11 @@ deno_version = 2
 [functions.send-reminders]
 verify_jwt = false
 
+# Called by the daily cleanup job, with the same FUNCTION_SECRET check
+# (supabase/functions/remove-old-flyers/handler.ts).
+[functions.remove-old-flyers]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

@@ -392,11 +392,17 @@ isOneToOne: false
 "award_badges":
 { Args: { "user_id": string }; Returns: undefined
                            },
+"call_remove_old_flyers":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "call_send_reminders":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "can_manage_event":
 { Args: { "event_id": string }; Returns: boolean
+                           },
+"clear_event_flyer":
+{ Args: { "event_id": string,"expected_flyer_path": string }; Returns: boolean
                            },
 "decide_attendance_request":
 { Args: { "decision": string,"event_id": string,"user_id": string }; Returns: string
@@ -414,14 +420,25 @@ isOneToOne: false
               "created_at": string,"display_name": string,"user_id": string,"verified": boolean
             }[]
                            },
+"flyer_cleanup_candidates":
+{ Args: { "max_events"?: number }; Returns: {
+              "event_id": string,"flyer_path": string,"paths": (string)[]
+            }[]
+                           },
 "flyer_organization_id":
 { Args: { "object_name": string }; Returns: string
+                           },
+"flyer_retention":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "is_event_host":
 { Args: { "event_id": string }; Returns: boolean
+                           },
+"is_flyer_cleanup_hour":
+{ Args: { "instant"?: string }; Returns: boolean
                            },
 "is_going":
 { Args: { "event_id": string,"user_id": string }; Returns: boolean
