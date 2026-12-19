@@ -213,11 +213,59 @@ The answer counts what happened: `users` with something due today, `notified` pe
 
 To try it end to end: on your phone (installed to the Home Screen on iOS), turn the toggle on, mark an event today as going, then force a run. The notification opens that day in the calendar. **Edge Functions > send-reminders > Logs** shows each run. The logs never contain names, ids or endpoints.
 
-Nothing calls the function on a schedule yet. T46 adds the hourly job; the function itself only acts in the 08:00 campus hour, so the job can run every hour.
+### 5. Schedule the reminders
+
+A database job (`pg_cron`) calls the function at the top of every hour. The function itself only acts in the 08:00 campus hour, so the job needs no time zone logic. The job reads the function address and the secret from **Vault** when it runs, so neither is in the repo or in a migration. Until both are set, the job logs a warning and does nothing.
+
+In the **SQL Editor**, once, with the real values (the same `FUNCTION_SECRET` as in step 2):
+
+```sql
+select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/send-reminders', 'reminders_function_url');
+select vault.create_secret('<FUNCTION_SECRET>', 'reminders_function_secret');
+```
+
+Then apply the migration with `npx supabase db push` if you have not yet. `pg_cron` and `pg_net` are enabled by the migration; if the push complains about an extension, switch them on under **Database > Extensions** first.
+
+To change a value later (for example when [rotating](#rotating-the-secrets) `FUNCTION_SECRET`), update it in place:
+
+```sql
+select vault.update_secret(id, '<new value>') from vault.secrets where name = 'reminders_function_secret';
+```
+
+**See the last runs** (**SQL Editor**):
+
+```sql
+select r.start_time, r.status, r.return_message
+from cron.job_run_details r
+join cron.job j using (jobid)
+where j.jobname = 'send-reminders-hourly'
+order by r.start_time desc
+limit 10;
+```
+
+`status` is `succeeded` when the database sent the request. It does not say what the function answered. For that, look at the HTTP result (kept for a few days):
+
+```sql
+select created, status_code, error_msg from net._http_response order by created desc limit 10;
+```
+
+`200` is a normal run, `401` means the Vault secret does not match `FUNCTION_SECRET`. **Edge Functions > send-reminders > Logs** shows the function's side.
+
+**Run it by hand** (does the same as the job; it only sends during the 08:00 campus hour, use the forced call above to test at other times):
+
+```sql
+select public.call_send_reminders();
+```
+
+**Pause or resume** the schedule:
+
+```sql
+select cron.alter_job((select jobid from cron.job where jobname = 'send-reminders-hourly'), active := false);
+```
 
 ### Rotating the secrets
 
-- `FUNCTION_SECRET`: set a new value with `secrets set`, and update the copy the scheduler uses (T46). Calls with the old one get 401.
+- `FUNCTION_SECRET`: set a new value with `secrets set`, and update the copy in Vault (see [Schedule the reminders](#5-schedule-the-reminders)). Calls with the old one get 401.
 - The VAPID keys: only if the private key leaked. Every browser subscribed with the old public key stops receiving pushes, and the push services do not report this as expired. After setting new keys in both Supabase and Cloudflare, delete the old subscriptions in the **SQL Editor** with `delete from public.push_subscriptions;`. People then turn the toggle on again.
 
 ### Running it locally
