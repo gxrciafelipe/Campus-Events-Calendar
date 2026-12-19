@@ -101,6 +101,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,woff2,png,svg}'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
+        // Push and notification-click handlers: public/push-handlers.js.
+        importScripts: ['push-handlers.js'],
         runtimeCaching: [
           {
             urlPattern: isFlyerRequest,
