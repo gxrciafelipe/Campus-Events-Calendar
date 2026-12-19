@@ -1,4 +1,5 @@
 import { APP_NAME, CONTACT_EMAIL, INDEPENDENCE_NOTICE } from '../../lib/config';
+import { InstagramSection } from '../instagram';
 
 export function AboutPage() {
   return (
@@ -13,6 +14,7 @@ export function AboutPage() {
           change, so check with the host before you go.
         </p>
       </section>
+      <InstagramSection />
       <section className="flex flex-col gap-2">
         <h2 className="text-section font-semibold">Contact</h2>
         <p className="text-body text-pretty">
