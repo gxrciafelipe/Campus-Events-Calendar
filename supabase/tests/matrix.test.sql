@@ -492,12 +492,52 @@ select tests.matrix_row('M26', 'resolve a report', $$
   update public.event_reports set resolved_at = now()
   where event_id = tests.id('cancelled event') and resolved_at is null
 $$, :admin);
-select tests.todo_row(
-  'M27', 'request attendance for themselves at A''s event',
-  array['user', 'member of B', 'member of A', 'admin'], 'T42'
-);
-select tests.todo_row('M28', 'see attendance requests for A''s event', :hosts, 'T42');
-select tests.todo_row('M28', 'accept or decline attendance requests for A''s event', :hosts, 'T42');
+-- The published event is under way since row 14, so its verification window is open. Everyone but
+-- the host, who may not request at their own event, can ask; no RSVP is needed.
+select tests.matrix_row('M27', 'request attendance for themselves at A''s event', $$
+  insert into public.attendance_requests (event_id) values (tests.id('published event'))
+$$, array['user', 'member of B', 'member of A', 'admin']);
+select tests.matrix_row('M27', 'request attendance for another person at A''s event', $$
+  insert into public.attendance_requests (event_id, user_id)
+  values (tests.id('published event'), tests.id('student'))
+$$, :nobody);
+select tests.by_sql('M27', 'record an attendance request for another person', $$
+  insert into public.attendance_requests (event_id, user_id)
+  values (tests.id('published event'), tests.id('student'))
+$$);
+
+-- The student, who is outside the columns, asked the hosts to confirm they were there.
+insert into public.attendance_requests (event_id, user_id)
+values (tests.id('published event'), tests.id('student'));
+select tests.matrix_row('M28', 'see attendance requests for A''s event', $$
+  select user_id from public.attendance_requests
+  where event_id = tests.id('published event') and user_id = tests.id('student')
+$$, :hosts);
+select tests.matrix_row('M28', 'see who requested attendance at A''s event', $$
+  select display_name from public.event_attendance_requests(tests.id('published event'))
+  where display_name = 'Sam Student'
+$$, :hosts);
+select tests.matrix_row('M28', 'accept an attendance request for A''s event', $$
+  select decision
+  from public.accept_attendance_request(
+    tests.id('published event'), tests.id('student')
+  ) as decision
+  where decision = 'accepted'
+$$, :hosts);
+select tests.matrix_row('M28', 'decline an attendance request for A''s event', $$
+  select decision
+  from public.decline_attendance_request(
+    tests.id('published event'), tests.id('student')
+  ) as decision
+  where decision = 'declined'
+$$, :hosts);
+-- Row 15 again: nobody decides their own request, the host and the admin included.
+insert into public.attendance_requests (event_id, user_id)
+select tests.id('published event'), tests.id(who)
+from unnest(array['user', 'member of B', 'member of A', 'admin']) as who;
+select tests.matrix_row('M28', 'accept their own attendance request', $$
+  select public.accept_attendance_request(tests.id('published event'), auth.uid())
+$$, :nobody);
 
 select tests.todo_row('M29', 'read another user''s display name', :signed_in, 'T54');
 select tests.todo_row('M29', 'read another user''s attended list when shown', :signed_in, 'T54');

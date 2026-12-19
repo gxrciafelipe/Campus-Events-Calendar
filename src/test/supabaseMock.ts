@@ -29,8 +29,8 @@ export interface SupabaseMockOptions {
   inserts?: Record<string, WriteResult>;
   /** What `from(table).delete().eq()...` resolves with. Same shape as `inserts`. */
   deletes?: Record<string, WriteResult>;
-  /** What `rpc(name, args)` resolves with, per function. A function with no entry answers `false`. */
-  rpcs?: Record<string, QueryResult>;
+  /** What `rpc(name, args)` resolves with, per function. A function with no entry answers `false`. Same shape as `inserts`. */
+  rpcs?: Record<string, WriteResult>;
   /** Paths already in the `flyers` bucket. */
   files?: string[];
   /** Errors returned by the auth calls. Each defaults to success. */
@@ -179,7 +179,7 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
 
   const rpc = vi.fn((name: string, args?: unknown) => {
     rpcCalls.push({ name, args });
-    return Promise.resolve(options.rpcs?.[name] ?? { data: false, error: null });
+    return settle(options.rpcs?.[name] ?? { data: false, error: null });
   });
 
   /**

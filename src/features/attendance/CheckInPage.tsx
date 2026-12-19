@@ -7,6 +7,7 @@ import { useSession } from '../auth';
 import { useEvent } from '../events';
 import { filterAttendees, useEventAttendees } from '../orgs';
 import type { Attendee } from '../orgs';
+import { AttendanceRequests } from './AttendanceRequests';
 import { checkInWindow } from './checkInWindow';
 import { useCanCheckIn } from './useCanCheckIn';
 import { useVerifyAttendance } from './useVerifyAttendance';
@@ -90,8 +91,9 @@ function CheckInRow({ attendee, isSelf, controls, canMark, saving, onChange }: R
 
 /**
  * `/orgs/:orgId/events/:eventId/check-in`: the door screen. Hosts and admin mark the people going
- * as attended, during the check-in window. Anyone else who can open the page sees the same list
- * with no controls. The database decides who may write; this screen only hides what would fail.
+ * as attended, and decide attendance requests above that list, during the check-in window. Anyone
+ * else who can open the page sees the going list with no controls and no requests. The database
+ * decides who may write; this screen only hides what would fail.
  */
 export function CheckInPage({ notFound }: CheckInPageProps) {
   const { orgId = '', eventId = '' } = useParams();
@@ -224,6 +226,14 @@ export function CheckInPage({ notFound }: CheckInPageProps) {
           </p>
         ) : null}
       </div>
+      {/* Walk-ins are not in the going list, so their requests show even when nobody is going. */}
+      {event.data && canCheckIn && checkInWindow(event.data, now) === 'open' ? (
+        <AttendanceRequests
+          eventId={eventId}
+          selfId={selfId}
+          canAccept={event.data.status !== 'cancelled'}
+        />
+      ) : null}
       {body}
     </section>
   );
