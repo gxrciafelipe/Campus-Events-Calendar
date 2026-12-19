@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Button, ErrorState, Skeleton } from '../../components/ui';
 import { useProfile, useSignOut } from '../auth';
+import { NotificationSettings } from '../notifications';
 import { AttendedSection } from './AttendedSection';
 import { BadgesSection } from './BadgesSection';
 import { EditDisplayName } from './EditDisplayName';
@@ -116,6 +117,13 @@ export function ProfilePage() {
           <ShowAttendedSetting checked={profile.data.show_attended} />
         </section>
       ) : null}
+
+      <section aria-labelledby="reminders-heading" className="flex flex-col gap-4">
+        <h2 id="reminders-heading" className="text-section font-semibold text-balance">
+          Reminders
+        </h2>
+        <NotificationSettings />
+      </section>
 
       <div className="flex flex-col items-start gap-2">
         <Button variant="secondary" loading={signOut.isPending} onClick={() => signOut.mutate()}>

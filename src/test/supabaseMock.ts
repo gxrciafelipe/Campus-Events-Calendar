@@ -27,6 +27,8 @@ export interface SupabaseMockOptions {
   updates?: Record<string, QueryResult>;
   /** What `from(table).insert(values)` resolves with, awaited directly or through `.select().single()`. Defaults to success. A function lets a test hold the write open or answer per call. */
   inserts?: Record<string, WriteResult>;
+  /** What `from(table).upsert(values)` resolves with. Same shape as `inserts`. */
+  upserts?: Record<string, WriteResult>;
   /** What `from(table).delete().eq()...` resolves with. Same shape as `inserts`. */
   deletes?: Record<string, WriteResult>;
   /** What `rpc(name, args)` resolves with, per function. A function with no entry answers `false`. Same shape as `inserts`. */
@@ -70,6 +72,7 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
   const eqCalls: Array<[string, unknown]> = [];
   const updateCalls: Array<[string, unknown]> = [];
   const insertCalls: Array<[string, unknown]> = [];
+  const upsertCalls: Array<[string, unknown, unknown]> = [];
   const deleteCalls: Array<{ table: string; filters: Array<[string, unknown]> }> = [];
   /** Every `select`, `lt`, `gt`, `order`, `in`, `or`, `is` and `range` call, in order, tagged with its table. */
   const queryCalls: Array<{ table: string; method: string; args: unknown[] }> = [];
@@ -147,6 +150,10 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
           ) => run().then(onFulfilled, onRejected),
           select: () => ({ single: run }),
         };
+      },
+      upsert: (values: unknown, upsertOptions?: unknown) => {
+        upsertCalls.push([table, values, upsertOptions]);
+        return settle(options.upserts?.[table]);
       },
       delete: () => {
         const filters: Array<[string, unknown]> = [];
@@ -251,6 +258,7 @@ export function createSupabaseMock(options: SupabaseMockOptions = {}) {
     eqCalls,
     updateCalls,
     insertCalls,
+    upsertCalls,
     deleteCalls,
     queryCalls,
     rpcCalls,
