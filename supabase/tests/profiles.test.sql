@@ -38,9 +38,13 @@ select is_empty(
       and a.attnum > 0
       and not a.attisdropped
       and has_column_privilege(r.rolname, a.attrelid, a.attnum, p.priv)
-      and not (r.rolname = 'authenticated' and a.attname = 'display_name' and p.priv = 'UPDATE')
+      and not (
+        r.rolname = 'authenticated'
+        and a.attname in ('display_name', 'show_attended')
+        and p.priv = 'UPDATE'
+      )
   $$,
-  'display_name is the only column a client role can write'
+  'display_name and show_attended are the only columns a client role can write'
 );
 
 select is_definer('public', 'is_admin', '{}'::name[], 'is_admin() is security definer');

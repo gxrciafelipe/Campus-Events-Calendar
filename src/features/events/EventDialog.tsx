@@ -1,11 +1,12 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { CalendarDays, MapPin, Tag, UserRound, X } from 'lucide-react';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link } from 'react-router';
 import type { ReactNode } from 'react';
 import { Button, ErrorState, Icon } from '../../components/ui';
 import { formatLongDate, formatTimeRange } from '../../lib/dates';
 import { RequestAttendance } from '../attendance';
+import { useSession } from '../auth';
 import type { EventDetail } from './types';
 import { AttendeeCount } from './AttendeeCount';
 import { EventDialogSkeleton } from './EventDialogSkeleton';
@@ -132,10 +133,11 @@ function EventDetails({ event }: { event: EventDetail }) {
   const cancelled = event.status === 'cancelled';
   const start = new Date(event.starts_at);
   const end = new Date(event.ends_at);
-  const hostNames = event.hosts.map((host) => host.display_name).join(', ');
   const { flyer_width: flyerWidth, flyer_height: flyerHeight } = event;
   const hasFlyer = flyerUrl !== null && flyerWidth !== null && flyerHeight !== null;
   const canManage = useCanManageEvent(event.id);
+  // Profiles open only for signed-in people, so visitors get the names as plain text.
+  const signedIn = useSession().status === 'signed-in';
 
   return (
     <article className="flex flex-col">
@@ -188,9 +190,23 @@ function EventDetails({ event }: { event: EventDetail }) {
               {event.location}
             </DetailRow>
           ) : null}
-          {hostNames !== '' ? (
+          {event.hosts.length > 0 ? (
             <DetailRow icon={UserRound} label="Hosts">
-              {hostNames}
+              {event.hosts.map((host, index) => (
+                <Fragment key={host.user_id}>
+                  {index > 0 ? ', ' : null}
+                  {signedIn ? (
+                    <Link
+                      to={`/people/${host.user_id}`}
+                      className="text-primary underline underline-offset-2"
+                    >
+                      {host.display_name}
+                    </Link>
+                  ) : (
+                    host.display_name
+                  )}
+                </Fragment>
+              ))}
             </DetailRow>
           ) : null}
           <DetailRow icon={Tag} label="Category">

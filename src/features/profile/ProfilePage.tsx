@@ -6,6 +6,7 @@ import { BadgesSection } from './BadgesSection';
 import { EditDisplayName } from './EditDisplayName';
 import { EventListSection } from './EventListSection';
 import { OrganizationsSection } from './OrganizationsSection';
+import { ShowAttendedSetting } from './ShowAttendedSetting';
 import {
   useAttendedEvents,
   useGoingEvents,
@@ -105,6 +106,16 @@ export function ProfilePage() {
           void badges.refetch();
         }}
       />
+
+      {/* The profile's own error and loading states are shown under Display name above. */}
+      {profile.data ? (
+        <section aria-labelledby="visibility-heading" className="flex flex-col gap-4">
+          <h2 id="visibility-heading" className="text-section font-semibold text-balance">
+            Profile visibility
+          </h2>
+          <ShowAttendedSetting checked={profile.data.show_attended} />
+        </section>
+      ) : null}
 
       <div className="flex flex-col items-start gap-2">
         <Button variant="secondary" loading={signOut.isPending} onClick={() => signOut.mutate()}>

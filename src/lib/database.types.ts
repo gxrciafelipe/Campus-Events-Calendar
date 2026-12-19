@@ -247,14 +247,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "created_at": string,"display_name": string,"email": string,"id": string,"role": string
+                    "created_at": string,"display_name": string,"email": string,"id": string,"role": string,"show_attended": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"display_name"?: string,"email": string,"id": string,"role"?: string
+                    "created_at"?: string,"display_name"?: string,"email": string,"id": string,"role"?: string,"show_attended"?: boolean
                   }
                   Update: {
-                    "created_at"?: string,"display_name"?: string,"email"?: string,"id"?: string,"role"?: string
+                    "created_at"?: string,"display_name"?: string,"email"?: string,"id"?: string,"role"?: string,"show_attended"?: boolean
                   }
                   Relationships: [
                     
@@ -359,6 +359,21 @@ isOneToOne: false
                            },
 "is_org_member":
 { Args: { "org_id": string }; Returns: boolean
+                           },
+"person_attended_events":
+{ Args: { "person_id": string }; Returns: {
+              "ends_at": string,"event_id": string,"starts_at": string,"title": string
+            }[]
+                           },
+"person_badges":
+{ Args: { "person_id": string }; Returns: {
+              "awarded_at": string,"badge_id": string,"name": string,"threshold": number
+            }[]
+                           },
+"person_profile":
+{ Args: { "person_id": string }; Returns: {
+              "display_name": string,"id": string,"show_attended": boolean
+            }[]
                            }
           }
           Enums: {
