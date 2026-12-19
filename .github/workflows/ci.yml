@@ -71,3 +71,27 @@ jobs:
         run: |
           supabase gen types typescript --local > src/lib/database.types.ts
           git diff --exit-code -- src/lib/database.types.ts
+
+  # Required check 3: Edge Functions (Deno). Every folder in supabase/functions is one function
+  # with its own deno.json and deno.lock.
+  functions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: supabase/functions
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Lint (deno lint)
+        run: for dir in */; do (cd "$dir" && deno lint); done
+
+      - name: Typecheck (deno check)
+        run: for dir in */; do (cd "$dir" && deno check --frozen index.ts); done
+
+      - name: Tests (deno test)
+        run: for dir in */; do (cd "$dir" && deno test --frozen); done

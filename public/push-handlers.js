@@ -1,14 +1,18 @@
 // Push and notification-click handlers, pulled into the generated service worker with
 // importScripts (see vite.config.ts). Plain JavaScript: the worker has no build step of its own.
 //
-// Payload the sender (T45) must use, as JSON:
-//   { "title": string, "body": string, "eventId": string }
-// A click opens /event/<eventId>.
+// Payload the sender (supabase/functions/send-reminders) uses, as JSON:
+//   { "title": string, "body": string, "day"?: "yyyy-mm-dd", "eventId"?: string }
+// A click opens the day view /day/<day> when the payload names a day (the daily digest),
+// otherwise /event/<eventId>.
 
 const EVENT_ID = /^[0-9a-f-]{36}$/i;
+const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** The in-app path a notification opens, or the calendar if the payload names no valid event. */
+/** The in-app path a notification opens, or the calendar if the payload names nothing valid. */
 function targetPath(data) {
+  const day = data && typeof data.day === 'string' ? data.day : '';
+  if (DAY_KEY.test(day)) return '/day/' + day;
   const id = data && typeof data.eventId === 'string' ? data.eventId : '';
   return EVENT_ID.test(id) ? '/event/' + id : '/';
 }
@@ -27,7 +31,7 @@ self.addEventListener('push', (event) => {
       body,
       icon: '/pwa-192x192.png',
       badge: '/pwa-192x192.png',
-      data: { eventId: data.eventId },
+      data: { day: data.day, eventId: data.eventId },
     }),
   );
 });

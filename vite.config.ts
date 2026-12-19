@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import { fillSupabaseOrigin, supabaseOrigin } from './src/lib/headers.ts';
 import { createManifest, FLYER_CACHE, isFlyerRequest, readTokenColor } from './src/lib/pwa.ts';
 
@@ -144,6 +144,8 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
+    // Edge Functions are Deno code with Deno tests, run by `deno test` (CI's functions job).
+    exclude: [...configDefaults.exclude, 'supabase/functions/**'],
     css: false,
     alias: {
       // The real module exists only inside a Vite build with the PWA plugin.
