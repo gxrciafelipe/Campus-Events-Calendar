@@ -51,9 +51,11 @@ export function usePushSubscription() {
 
   const writeSetting = async (pushEnabled: boolean) => {
     if (userId === null) throw new Error('Not signed in');
+    // Only push_enabled is sent: clients may not write user_id, which the database fills in with
+    // the signed-in user. The conflict target still finds the person's existing row.
     const { error } = await client
       .from('notification_settings')
-      .upsert({ user_id: userId, push_enabled: pushEnabled }, { onConflict: 'user_id' });
+      .upsert({ push_enabled: pushEnabled }, { onConflict: 'user_id' });
     if (error) throw new Error(error.message);
   };
 
