@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui';
-import { formatLongDate } from '../../lib/dates';
+import { BadgeList } from './BadgeList';
 import { badgeProgressLine } from './badgeProgress';
 import type { MyBadges } from './queries';
 
@@ -36,24 +36,7 @@ export function BadgesSection({ badges, verifiedCount, isError, onRetry }: Badge
         <EmptyState message="Attend an event and have a host check you in to earn your first badge" />
       ) : (
         <>
-          <ul className="flex flex-col gap-2">
-            {badges.earned.map((badge) => (
-              <li key={badge.id} className="flex items-center gap-3">
-                <span
-                  aria-hidden="true"
-                  className="flex size-12 shrink-0 items-center justify-center rounded-control border border-line-strong text-body font-semibold tabular-nums"
-                >
-                  {badge.threshold}
-                </span>
-                <span className="flex flex-col">
-                  <span className="text-body font-semibold">{badge.name}</span>
-                  <span className="text-secondary text-text-muted">
-                    Earned {formatLongDate(new Date(badge.awardedAt))}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
+          <BadgeList badges={badges.earned} />
           {progress !== null ? <p className="text-secondary text-text-muted">{progress}</p> : null}
         </>
       )}

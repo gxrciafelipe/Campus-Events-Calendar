@@ -21,6 +21,7 @@ import {
   OrgEventNewPage,
   OrgEventsPage,
   OrgsLayout,
+  PersonPage,
   ProfilePage,
   ReportsPage,
   SignInPage,
@@ -65,6 +66,7 @@ export const routes: RouteObject[] = [
         element: <RequireSession />,
         children: [
           { path: '/profile', element: withSkeleton(<ProfilePage />, <ProfileSkeleton />) },
+          { path: '/people/:id', element: withSkeleton(<PersonPage />, <PageSkeleton />) },
           {
             path: '/orgs',
             element: <RequireMember fallback={<NotFound />} />,

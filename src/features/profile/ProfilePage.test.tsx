@@ -15,6 +15,7 @@ const PROFILE = {
   display_name: 'Ada Lovelace',
   email: 'student@example.com',
   role: 'user',
+  show_attended: false,
   created_at: '2026-01-01T00:00:00Z',
 };
 

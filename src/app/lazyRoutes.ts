@@ -16,6 +16,9 @@ export const AuthCallbackPage = lazy(() =>
 export const ProfilePage = lazy(() =>
   import('../features/profile/ProfilePage').then((m) => ({ default: m.ProfilePage })),
 );
+export const PersonPage = lazy(() =>
+  import('../features/profile/PersonPage').then((m) => ({ default: m.PersonPage })),
+);
 export const AdminLayout = lazy(() =>
   import('../features/admin/AdminLayout').then((m) => ({ default: m.AdminLayout })),
 );

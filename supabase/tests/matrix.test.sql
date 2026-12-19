@@ -388,9 +388,15 @@ $$, :nobody);
 select tests.by_sql('M20', 'edit another user''s display name', $$
   update public.profiles set display_name = 'New Name' where id = tests.id('co-host in A and B')
 $$);
-select tests.todo_row(
-  'M20', 'edit their own "Show my attended events" setting', :signed_in, 'T54'
-);
+select tests.matrix_row('M20', 'edit their own "Show my attended events" setting', $$
+  update public.profiles set show_attended = true where id = auth.uid()
+$$, :signed_in);
+select tests.matrix_row('M20', 'edit another user''s "Show my attended events" setting', $$
+  update public.profiles set show_attended = true where id = tests.id('co-host in A and B')
+$$, :nobody);
+select tests.by_sql('M20', 'edit another user''s "Show my attended events" setting', $$
+  update public.profiles set show_attended = true where id = tests.id('co-host in A and B')
+$$);
 
 select tests.matrix_row('M21', 'read another user''s email', $$
   select email from public.profiles where id = tests.id('co-host in A and B')
@@ -539,9 +545,21 @@ select tests.matrix_row('M28', 'accept their own attendance request', $$
   select public.accept_attendance_request(tests.id('published event'), auth.uid())
 $$, :nobody);
 
-select tests.todo_row('M29', 'read another user''s display name', :signed_in, 'T54');
-select tests.todo_row('M29', 'read another user''s attended list when shown', :signed_in, 'T54');
-select tests.todo_row('M29', 'read another user''s badges when shown', :signed_in, 'T54');
+select tests.matrix_row('M29', 'read another user''s display name', $$
+  select display_name from public.person_profile(tests.id('student'))
+  where display_name = 'Sam Student'
+$$, :signed_in);
+-- The student, who attended only C's draft so far (row 21), was checked in at A's event and turned
+-- on "Show my attended events on my profile". The draft stays out of the list.
+insert into public.attendance_verifications (event_id, user_id, verified_by)
+values (tests.id('published event'), tests.id('student'), tests.id('host'));
+update public.profiles set show_attended = true where id = tests.id('student');
+select tests.matrix_row('M29', 'read another user''s attended list when shown', $$
+  select title from public.person_attended_events(tests.id('student'))
+$$, :signed_in);
+select tests.matrix_row('M29', 'read another user''s badges when shown', $$
+  select name from public.person_badges(tests.id('student')) where name = 'First event'
+$$, :signed_in);
 
 -- One line per cell, on stderr, where the test runner lets it through.
 select string_agg(line, E'\n' order by id) as report from tests.report \gset

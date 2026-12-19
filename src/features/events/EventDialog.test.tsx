@@ -181,6 +181,30 @@ describe('EventDialog', () => {
     expect(within(dialog).getByText('Social')).toBeInTheDocument();
   });
 
+  describe('host names', () => {
+    it('link to each host’s profile for a signed-in user', async () => {
+      renderDialogAs(false);
+      const dialog = await screen.findByRole('dialog', { name: 'Movie night' });
+
+      expect(await within(dialog).findByRole('link', { name: 'Ada Lovelace' })).toHaveAttribute(
+        'href',
+        '/people/h1',
+      );
+      expect(within(dialog).getByRole('link', { name: 'Grace Hopper' })).toHaveAttribute(
+        'href',
+        '/people/h2',
+      );
+    });
+
+    it('are plain text for a visitor, who cannot open profiles', async () => {
+      renderDialog(makeDetail());
+      const dialog = await screen.findByRole('dialog', { name: 'Movie night' });
+
+      expect(within(dialog).getByText('Ada Lovelace, Grace Hopper')).toBeInTheDocument();
+      expect(within(dialog).queryByRole('link', { name: 'Ada Lovelace' })).not.toBeInTheDocument();
+    });
+  });
+
   it('leaves out place, hosts and description when the event has none', async () => {
     renderDialog(makeDetail({ location: '', hosts: [], description: '' }));
     const dialog = await screen.findByRole('dialog', { name: 'Movie night' });

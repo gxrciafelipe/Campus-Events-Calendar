@@ -40,6 +40,7 @@ const PROFILE = {
   display_name: 'Ada Lovelace',
   email: 'student@example.com',
   role: 'user',
+  show_attended: false,
   created_at: '2026-01-01T00:00:00Z',
 };
 const ADMIN_PROFILE = { ...PROFILE, role: 'admin' };
@@ -218,6 +219,33 @@ const SCREENS: Screen[] = [
       await screen.findByRole('link', { name: /Movie night/ });
       await screen.findByRole('link', { name: /Trivia/ });
       await screen.findByText('Ada Lovelace');
+    },
+  },
+  {
+    name: 'another person’s profile',
+    path: '/people/p1',
+    wide: false,
+    supabase: {
+      initialSession: SIGNED_IN,
+      rows: { profiles: ok(PROFILE) },
+      rpcs: {
+        person_profile: ok([{ id: 'p1', display_name: 'Grace Hopper', show_attended: true }]),
+        person_attended_events: ok([
+          {
+            event_id: 'e1',
+            title: 'Movie night',
+            starts_at: MOVIE.starts_at,
+            ends_at: MOVIE.ends_at,
+          },
+        ]),
+        person_badges: ok([
+          { badge_id: 'b1', name: 'First event', threshold: 1, awarded_at: MOVIE.ends_at },
+        ]),
+      },
+    },
+    loaded: async () => {
+      await screen.findByRole('link', { name: /Movie night/ });
+      await screen.findByText('First event');
     },
   },
   {

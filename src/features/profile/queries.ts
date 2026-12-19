@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authKeys, useSession, useSupabase } from '../auth';
+import type { Profile } from '../auth';
 import {
   EVENT_LIST_COLUMNS,
   eventQueryKeys,
@@ -19,7 +20,28 @@ export const profileKeys = {
   organizations: (userId: string) => ['profile', 'organizations', userId] as const,
   attended: (userId: string) => [...eventQueryKeys.all, 'profile', 'attended', userId] as const,
   badges: (userId: string) => ['profile', 'badges', userId] as const,
+  person: (personId: string) => ['people', personId] as const,
+  personAttended: (personId: string) => ['people', personId, 'attended'] as const,
+  personBadges: (personId: string) => ['people', personId, 'badges'] as const,
 };
+
+/** Another person as their profile page shows them. Never their email or RSVPs. */
+export interface Person {
+  id: string;
+  display_name: string;
+  show_attended: boolean;
+}
+
+/** An event a host checked the person in to: title and date only. */
+export interface PersonAttendedEvent {
+  event_id: string;
+  title: string;
+  starts_at: string;
+  ends_at: string;
+}
+
+/** Postgres "invalid text representation": an id in the address that is not a uuid. */
+const NOT_A_UUID = '22P02';
 
 export interface BadgeDefinition {
   id: string;
@@ -156,6 +178,95 @@ export function useUpdateDisplayName() {
     onSuccess: () => {
       if (userId === null) return;
       return queryClient.invalidateQueries({ queryKey: authKeys.profile(userId) });
+    },
+  });
+}
+
+/**
+ * Turns "Show my attended events on my profile" on or off for the signed-in user. The checkbox
+ * moves at once and moves back if the write fails.
+ */
+export function useUpdateShowAttended() {
+  const client = useSupabase();
+  const queryClient = useQueryClient();
+  const userId = useUserId();
+  const key = authKeys.profile(userId ?? 'none');
+
+  return useMutation<undefined, Error, boolean, { previous: Profile | undefined }>({
+    // Fail at once while offline, like the Going button, instead of waiting for a connection.
+    networkMode: 'always',
+    mutationFn: async (show) => {
+      if (userId === null) throw new Error('Not signed in');
+      const { error } = await client
+        .from('profiles')
+        .update({ show_attended: show })
+        .eq('id', userId);
+      if (error) throw toEventsQueryError(error);
+      return undefined;
+    },
+    onMutate: async (show) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<Profile>(key);
+      queryClient.setQueryData<Profile>(key, (profile) =>
+        profile ? { ...profile, show_attended: show } : profile,
+      );
+      return { previous };
+    },
+    onError: (_error, _show, context) => {
+      queryClient.setQueryData(key, context?.previous);
+    },
+  });
+}
+
+/** One person's name and setting, by id. `null` when there is no such person. */
+export function usePerson(personId: string) {
+  const client = useSupabase();
+
+  return useQuery<Person | null, EventsQueryError>({
+    queryKey: profileKeys.person(personId),
+    retry: retryNetworkOnce,
+    queryFn: async () => {
+      const { data, error } = await client.rpc('person_profile', { person_id: personId });
+      if (error?.code === NOT_A_UUID) return null;
+      if (error) throw toEventsQueryError(error);
+      return data[0] ?? null;
+    },
+  });
+}
+
+/** The events a person shows as attended, newest first. Pass `enabled` only when they show them. */
+export function usePersonAttended(personId: string, enabled: boolean) {
+  const client = useSupabase();
+
+  return useQuery<PersonAttendedEvent[], EventsQueryError>({
+    queryKey: profileKeys.personAttended(personId),
+    enabled,
+    retry: retryNetworkOnce,
+    queryFn: async () => {
+      const { data, error } = await client.rpc('person_attended_events', { person_id: personId });
+      if (error) throw toEventsQueryError(error);
+      return data;
+    },
+  });
+}
+
+/** The badges a person shows, lowest first. Pass `enabled` only when they show them. */
+export function usePersonBadges(personId: string, enabled: boolean) {
+  const client = useSupabase();
+
+  return useQuery<EarnedBadge[], EventsQueryError>({
+    queryKey: profileKeys.personBadges(personId),
+    enabled,
+    retry: retryNetworkOnce,
+    queryFn: async () => {
+      const { data, error } = await client.rpc('person_badges', { person_id: personId });
+      if (error) throw toEventsQueryError(error);
+      return data.map((badge) => ({
+        id: badge.badge_id,
+        name: badge.name,
+        threshold: badge.threshold,
+        awardedAt: badge.awarded_at,
+      }));
     },
   });
 }

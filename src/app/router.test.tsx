@@ -171,6 +171,28 @@ describe('route guards', () => {
     expect(router.state.location.state).toEqual({ from: '/profile' });
   });
 
+  it('sends a signed-out visitor from another person’s profile to sign-in, remembering it', async () => {
+    const router = renderGuarded('/people/p1', { initialSession: null });
+    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeInTheDocument();
+    expect(router.state.location.state).toEqual({ from: '/people/p1' });
+  });
+
+  it('shows another person’s profile to a signed-in user', async () => {
+    renderGuarded('/people/p1', {
+      initialSession: makeSession(makeUser({ user_metadata: { display_name_confirmed: true } })),
+      tables: { profiles: { data: userRow, error: null } },
+      rpcs: {
+        person_profile: {
+          data: [{ id: 'p1', display_name: 'Grace Hopper', show_attended: false }],
+          error: null,
+        },
+      },
+    });
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Grace Hopper' }),
+    ).toBeInTheDocument();
+  });
+
   it('shows the profile to a signed-in user', async () => {
     renderGuarded('/profile', {
       initialSession: makeSession(makeUser({ user_metadata: { display_name_confirmed: true } })),
