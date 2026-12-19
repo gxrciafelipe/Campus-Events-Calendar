@@ -123,11 +123,7 @@ describe('NotificationSettings', () => {
       ['push_subscriptions', { endpoint: ENDPOINT, p256dh: 'p256dh-key', auth_key: 'auth-key' }],
     ]);
     expect(mock.upsertCalls).toEqual([
-      [
-        'notification_settings',
-        { user_id: 'user-1', push_enabled: true },
-        { onConflict: 'user_id' },
-      ],
+      ['notification_settings', { push_enabled: true }, { onConflict: 'user_id' }],
     ]);
   });
 
@@ -150,7 +146,7 @@ describe('NotificationSettings', () => {
     expect(mock.deleteCalls).toEqual([
       { table: 'push_subscriptions', filters: [['endpoint', ENDPOINT]] },
     ]);
-    expect(mock.upsertCalls[0]?.[1]).toEqual({ user_id: 'user-1', push_enabled: false });
+    expect(mock.upsertCalls[0]?.[1]).toEqual({ push_enabled: false });
   });
 
   it('stays off and says how to re-enable when permission was refused earlier', async () => {

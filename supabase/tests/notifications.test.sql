@@ -390,6 +390,44 @@ select isnt_empty(
   'member of A turns push on again'
 );
 
+-- The app saves the toggle with an upsert (supabase-js `upsert(..., { onConflict: 'user_id' })`).
+-- This is the statement PostgREST runs for it: only push_enabled is named.
+select lives_ok(
+  'delete from public.notification_settings', 'member of A clears their settings'
+);
+select results_eq(
+  'insert into public.notification_settings (push_enabled) values (true)
+     on conflict (user_id) do update set push_enabled = excluded.push_enabled
+     returning user_id, push_enabled',
+  format('values (%L::uuid, true)', :ana),
+  'the app''s upsert creates the row for the signed-in user'
+);
+select results_eq(
+  'insert into public.notification_settings (push_enabled) values (false)
+     on conflict (user_id) do update set push_enabled = excluded.push_enabled
+     returning user_id, push_enabled',
+  format('values (%L::uuid, false)', :ana),
+  'the app''s upsert updates the same row'
+);
+-- Naming user_id, even one's own, is refused by the column grants.
+select throws_ok(
+  format(
+    'insert into public.notification_settings (user_id, push_enabled) values (%L, true)
+       on conflict (user_id) do update set user_id = excluded.user_id,
+         push_enabled = excluded.push_enabled',
+    :ana
+  ),
+  '42501', null,
+  'an upsert that names user_id is refused, even with one''s own id'
+);
+select results_eq(
+  'insert into public.notification_settings (push_enabled) values (true)
+     on conflict (user_id) do update set push_enabled = excluded.push_enabled
+     returning push_enabled',
+  array[true],
+  'member of A ends with push on'
+);
+
 -- The reminder log is closed to clients -------------------------------------------------------------
 
 select tests.act_as_owner();
