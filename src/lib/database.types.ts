@@ -392,6 +392,9 @@ isOneToOne: false
 "award_badges":
 { Args: { "user_id": string }; Returns: undefined
                            },
+"call_send_reminders":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "can_manage_event":
 { Args: { "event_id": string }; Returns: boolean
                            },
