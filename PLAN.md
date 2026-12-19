@@ -54,7 +54,7 @@ The proposed stack is right. Keep it, with the changes below.
 | Limit                                                                                                                       | Consequence in this plan                                                                                                                                        |
 | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Supabase pauses free projects after 1 week of inactivity                                                                    | Fine during term. Over summer the project may pause; unpausing is one click. Documented in `docs/DEPLOY.md`.                                                    |
-| Supabase free: 500 MB database, 1 GB file storage, 5 GB egress, 50,000 monthly active users                                 | Ample for one campus if flyers are small (next row).                                                                                                            |
+| Supabase free: 500 MB database, 1 GB file storage, 5 GB egress, 50,000 monthly active users                                 | Ample for one campus if flyers are small (next row). Flyers are removed 30 days after their event ends (`remove-old-flyers`, daily); events are never deleted to save space, so RSVPs, verified attendance and badges stay. |
 | Supabase image transformations are not on the free plan                                                                     | Flyers are resized and compressed **in the browser before upload** (longest side 1600 px, WebP, target ≤ 300 KB). Stored width and height prevent layout shift. |
 | Supabase built-in email: 2 per hour                                                                                         | No app email at all for now: Google sign-in only, so no confirmation or reset emails are needed.                                                                |
 | iOS web push works only for a web app added to the Home Screen (iOS 16.4+)                                                  | The notification settings screen detects iOS-in-browser and shows install steps instead of a dead toggle. There is no email fallback until a domain exists.     |
@@ -74,14 +74,14 @@ Cloudflare Pages            Supabase project
                               ├─ Auth (Google sign-in only)
                               ├─ Postgres + RLS  ← every permission lives here
                               ├─ Storage: bucket "flyers" (public read, policy-gated write)
-                              ├─ Edge Functions (Phase 4+): send-reminders, delete-account
-                              └─ pg_cron (Phase 4): hourly trigger for reminders
+                              ├─ Edge Functions (Phase 4+): send-reminders, remove-old-flyers, delete-account
+                              └─ pg_cron (Phase 4): hourly trigger for reminders, daily flyer cleanup
 ```
 
 Principles:
 
 1. **The client is untrusted.** Every rule in the permission matrix (§6) is enforced by RLS, column grants, constraints or triggers, and has a pgTAP test. UI checks exist only to hide controls the user cannot use.
-2. **No custom server.** The browser talks to Supabase directly. Edge Functions exist only where a secret is required (sending push/email, deleting an auth user).
+2. **No custom server.** The browser talks to Supabase directly. Edge Functions exist only where a secret is required (sending push/email, deleting an auth user, removing old flyers with the service role).
 3. **Schema changes are migrations.** Never edited in the dashboard. Each migration ships with its tests and regenerated TypeScript types.
 4. **Public read, authenticated write.** Published events and counts are readable without an account (see Q3). Everything else needs a session.
 5. **Environments:** local Supabase (Docker) for development and CI; one hosted project for production. The owner applies migrations to production manually with `supabase db push` after merge (no deploy secrets in CI during MVP).
@@ -163,7 +163,7 @@ Removing a membership also removes that user as host from the organization's eve
 | category_id               | uuid, FK          |                                                            |
 | location                  | text              | Free text, ≤ 120 chars                                     |
 | starts_at, ends_at        | timestamptz       | `ends_at > starts_at`                                      |
-| flyer_path                | text, null        | Path in the `flyers` bucket                                |
+| flyer_path                | text, null        | Path in the `flyers` bucket. Cleared, and the event's files removed, 30 days after `ends_at` (`flyer_retention()`) |
 | flyer_width, flyer_height | int, null         | For aspect-ratio placeholders                              |
 | status                    | text              | `draft`, `published`, `cancelled`                          |
 | going_count               | int               | Maintained by trigger on `rsvps`. Not writable by clients. |

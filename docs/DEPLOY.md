@@ -15,7 +15,7 @@ Repeated from `PLAN.md` §2. The MVP needs none of these.
 | Google Play developer account | $25 once                                            | Play Store listing (Phase 6 only).                                                                                                                                                                                                                                                                                                                                                                      |
 | GitHub branch protection      | $0 if the repo is **public**; GitHub Pro if private | Required status checks on `main`. Protected branches on private repos are a paid feature for personal accounts. Recommendation: public repo. Nothing secret lives in it (the Supabase browser key is public by design).                                                                                                                                                                                 |
 
-Free-plan limits that matter: Supabase pauses a free project after a week of inactivity (see [When the project is paused](#when-the-supabase-project-is-paused)), and allows 500 MB of database, 1 GB of file storage and 5 GB of egress. Cloudflare Pages does not meter bandwidth for static files.
+Free-plan limits that matter: Supabase pauses a free project after a week of inactivity (see [When the project is paused](#when-the-supabase-project-is-paused)), and allows 500 MB of database, 1 GB of file storage and 5 GB of egress. Flyers are removed 30 days after their event ends to stay under the storage limit (see [Remove old flyers](#remove-old-flyers)). Cloudflare Pages does not meter bandwidth for static files.
 
 ## First deploy
 
@@ -265,7 +265,7 @@ select cron.alter_job((select jobid from cron.job where jobname = 'send-reminder
 
 ### Rotating the secrets
 
-- `FUNCTION_SECRET`: set a new value with `secrets set`, and update the copy in Vault (see [Schedule the reminders](#5-schedule-the-reminders)). Calls with the old one get 401.
+- `FUNCTION_SECRET`: shared by `send-reminders` and `remove-old-flyers`. Set a new value with `secrets set`, and update the copy in Vault, `reminders_function_secret`, which both jobs read (see [Schedule the reminders](#5-schedule-the-reminders)). Calls with the old one get 401.
 - The VAPID keys: only if the private key leaked. Every browser subscribed with the old public key stops receiving pushes, and the push services do not report this as expired. After setting new keys in both Supabase and Cloudflare, delete the old subscriptions in the **SQL Editor** with `delete from public.push_subscriptions;`. People then turn the toggle on again.
 
 ### Running it locally
@@ -279,6 +279,104 @@ npx supabase functions serve send-reminders
 It reads `supabase/functions/.env` by itself. Calls go to `http://127.0.0.1:54321/functions/v1/send-reminders` with the same headers as above. The local `service_role` key is printed by `npx supabase status`.
 
 The function's tests need [Deno](https://docs.deno.com/runtime/getting_started/installation/) 2, or `npx deno` without installing it. From `supabase/functions/send-reminders`: `deno test`, `deno lint` and `deno check index.ts`. CI runs the same in the `functions` job.
+
+## Remove old flyers
+
+To keep file storage inside the free plan's 1 GB, an event's flyer is removed **30 days after the event ends** (`PLAN.md` §2). Events are never deleted to save space: the event stays, with its RSVPs, verified attendance and badges, and shows like any event without a flyer.
+
+Once a day, at 03:00 campus time, the `remove-old-flyers` Edge Function:
+
+1. asks the database what is due, at most 100 events a run: events past the retention period that still have a flyer or any file in their folder (`<organization_id>/<event_id>/`, which sweeps files left by replaced flyers too), and folders of deleted events that have not changed for a day;
+2. takes each event's flyer off, only if it is still the one it read, so a flyer changed in the meantime is left alone;
+3. removes the folder's files through the Storage API, with the service role.
+
+A run that stops partway is finished by the next one. Never delete rows from `storage.objects` in SQL to remove a flyer: the file stays in storage, still counted, and nothing points at it any more.
+
+### 1. Deploy the function
+
+It uses the `FUNCTION_SECRET` already set for the reminders ([step 2](#2-store-the-secrets-and-deploy-the-function)) and needs no other secret.
+
+```bash
+npx supabase functions deploy remove-old-flyers
+```
+
+As with the reminders, the deploy reads `supabase/config.toml`, which turns the gateway's JWT check off for this function. **Edge Functions > remove-old-flyers** must show JWT verification off; if it does not, deploy again with `--no-verify-jwt`.
+
+### 2. Schedule it
+
+Apply the migration with `npx supabase db push --remote` if you have not yet. It adds the job `remove-old-flyers-daily`. `pg_cron` counts in UTC, so the job fires at 07:00 and 08:00 UTC and only the one that falls in the 03:00 campus hour calls the function: once a day, in summer and in winter.
+
+The job reads the function address from Vault, and the secret from the same Vault entry as the reminders (`reminders_function_secret`). Add the address once, in the **SQL Editor**:
+
+```sql
+select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/remove-old-flyers', 'flyer_cleanup_function_url');
+```
+
+Until it is set, the job logs a warning and does nothing.
+
+### Run the cleanup by hand
+
+To see what is due without removing anything (**SQL Editor**):
+
+```sql
+select * from public.flyer_cleanup_candidates(100);
+```
+
+To run it now, at any hour (the 03:00 check is in the job, not in the function):
+
+```sql
+select public.call_remove_old_flyers();
+```
+
+or call the function directly:
+
+```bash
+curl -i -X POST https://<project-ref>.supabase.co/functions/v1/remove-old-flyers \
+  -H "x-function-secret: <FUNCTION_SECRET>"
+# {"status":"done","candidates":3,"cleared":2,"removed":4,"skipped":0,"failed":0}
+```
+
+The answer counts what happened: `candidates` events and folders that were due, `cleared` events whose flyer was taken off, `removed` files, `skipped` events whose flyer changed while the run was going, and `failed` ones that went wrong and are tried again next run. A second call answers `"candidates": 0`. Without the secret the function answers 401.
+
+### See the last runs
+
+```sql
+select r.start_time, r.status, r.return_message
+from cron.job_run_details r
+join cron.job j using (jobid)
+where j.jobname = 'remove-old-flyers-daily'
+order by r.start_time desc
+limit 10;
+```
+
+There are two rows a day: the firing outside the 03:00 campus hour succeeds without calling anything. The function's answer is in `net._http_response` (see [Schedule the reminders](#5-schedule-the-reminders)), and **Edge Functions > remove-old-flyers > Logs** shows its side. The logs never contain ids or paths.
+
+**Pause or resume** the cleanup:
+
+```sql
+select cron.alter_job((select jobid from cron.job where jobname = 'remove-old-flyers-daily'), active := false);
+```
+
+### Change the retention period
+
+The 30 days live only in the SQL function `public.flyer_retention()`. To change them, add a new migration that replaces it (never edit the one already on `main`), for example:
+
+```sql
+create or replace function public.flyer_retention()
+returns interval
+language sql
+immutable
+set search_path = ''
+as $$
+  select interval '60 days';
+$$;
+```
+
+In the same pull request, update `supabase/tests/flyer_cleanup.test.sql` (it checks the 30 days and the events either side of it) and the period in `PLAN.md` §2 and §4. Then apply it with `npx supabase db push --remote`. A shorter period removes more flyers at the next run, and removed flyers do not come back.
+
+### Running it locally
+
+`npx supabase functions serve remove-old-flyers` serves it with the `FUNCTION_SECRET` from `supabase/functions/.env` (see [Running it locally](#running-it-locally)). Its tests run from `supabase/functions/remove-old-flyers` with `deno test`, `deno lint` and `deno check index.ts`, as in the `functions` CI job.
 
 ## When the Supabase project is paused
 
