@@ -1,14 +1,17 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Outlet } from 'react-router';
 import { APP_NAME } from '../lib/config';
 import { AccountMenu } from './AccountMenu';
-import { FirstVisitNotice } from './FirstVisitNotice';
+import { FirstVisitNotice, wasNoticeDismissed } from './FirstVisitNotice';
 import { Footer } from './Footer';
+import { InstallPrompt } from './InstallPrompt';
 import { prefetchEventDialog } from './lazyRoutes';
 import { OfflineNotice } from './OfflineNotice';
 import { UpdatePrompt } from './UpdatePrompt';
 
 export function Layout() {
+  const [noticeDismissed, setNoticeDismissed] = useState(wasNoticeDismissed);
+
   useEffect(() => {
     // Wait for idle time so the prefetch never competes with the calendar's own requests.
     if (typeof window.requestIdleCallback === 'function') {
@@ -33,7 +36,8 @@ export function Layout() {
       </header>
       <OfflineNotice />
       <UpdatePrompt />
-      <FirstVisitNotice />
+      <FirstVisitNotice onDismiss={() => setNoticeDismissed(true)} />
+      <InstallPrompt ready={noticeDismissed} />
       <main className="flex-1 px-4 py-6">
         <Outlet />
       </main>

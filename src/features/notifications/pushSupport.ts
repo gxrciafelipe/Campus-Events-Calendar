@@ -1,14 +1,14 @@
 /** What this browser can do about push reminders. Plain functions so tests can set the globals. */
 export type PushSupport = 'supported' | 'ios-install' | 'unsupported';
 
-function isIos(): boolean {
+export function isIos(): boolean {
   const { userAgent, platform, maxTouchPoints } = navigator;
   if (/iPad|iPhone|iPod/.test(userAgent)) return true;
   // iPadOS reports itself as a Mac, but only an iPad has a touch screen.
   return platform === 'MacIntel' && maxTouchPoints > 1;
 }
 
-function isInstalled(): boolean {
+export function isInstalled(): boolean {
   const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
   const displayMode =
     typeof window.matchMedia === 'function' &&
