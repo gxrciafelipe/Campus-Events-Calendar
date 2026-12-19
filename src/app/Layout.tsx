@@ -21,8 +21,12 @@ export function Layout() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="flex items-center justify-between gap-4 px-4">
-        <Link to="/" className="inline-flex min-h-12 items-center text-section font-semibold">
+      {/* The brand bar. Its controls draw their focus ring in --on-brand: --primary would vanish here. */}
+      <header className="flex items-center justify-between gap-4 bg-brand px-4 py-2 text-on-brand">
+        <Link
+          to="/"
+          className="inline-flex min-h-12 items-center text-section font-semibold focus-visible:outline-on-brand"
+        >
           {APP_NAME}
         </Link>
         <AccountMenu />

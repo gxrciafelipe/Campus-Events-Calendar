@@ -29,6 +29,9 @@ const documented: Record<string, [light: string, dark: string]> = {
   '--on-accent': ['#141a22', '#141a22'],
   '--accent-edge': ['#947900', '#ffd200'],
   '--danger': ['#b3261e', '#ff9c94'],
+  '--brand': ['#0e4c90', '#123c6e'],
+  '--on-brand': ['#ffffff', '#ffffff'],
+  '--tint': ['#edf3fb', '#16253a'],
 };
 
 const labels: Record<string, [light: string, dark: string]> = {

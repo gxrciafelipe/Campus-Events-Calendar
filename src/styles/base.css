@@ -46,6 +46,9 @@
   --color-on-accent: var(--on-accent);
   --color-accent-edge: var(--accent-edge);
   --color-danger: var(--danger);
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-tint: var(--tint);
   --color-label-teal: var(--label-teal);
   --color-label-green: var(--label-green);
   --color-label-purple: var(--label-purple);
@@ -127,6 +130,12 @@
   h5,
   h6 {
     text-wrap: balance;
+  }
+
+  /* Page and section headings carry the brand blue. */
+  h1,
+  h2 {
+    color: var(--primary);
   }
 
   /* Times, dates and counts always use tabular numerals; `tabular-nums` covers the rest. */

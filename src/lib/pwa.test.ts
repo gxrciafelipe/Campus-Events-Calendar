@@ -23,10 +23,9 @@ describe('createManifest', () => {
     expect(manifest.description).toContain(INDEPENDENCE_NOTICE);
   });
 
-  it('takes both colors from the page background token', () => {
-    const background = readTokenColor(tokensCss, '--bg', 'light');
-    expect(manifest.theme_color).toBe(background);
-    expect(manifest.background_color).toBe(background);
+  it('takes the theme color from the header bar and the splash color from the page', () => {
+    expect(manifest.theme_color).toBe(readTokenColor(tokensCss, '--brand', 'light'));
+    expect(manifest.background_color).toBe(readTokenColor(tokensCss, '--bg', 'light'));
   });
 
   it('offers 192 and 512 pixel icons and a maskable one', () => {
@@ -44,6 +43,8 @@ describe('readTokenColor', () => {
     ['--bg', 'dark', '#0e1218'],
     ['--primary', 'light', '#0e4c90'],
     ['--primary', 'dark', '#8db9f4'],
+    ['--brand', 'light', '#0e4c90'],
+    ['--brand', 'dark', '#123c6e'],
   ] as const)('reads %s in %s mode', (token, scheme, expected) => {
     expect(readTokenColor(tokensCss, token, scheme)).toBe(expected);
   });

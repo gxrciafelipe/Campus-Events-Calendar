@@ -10,6 +10,7 @@ import {
 import type { DayKey, MonthGrid as MonthGridData } from '../../lib/dates';
 import type { EventListItem } from '../events';
 import { DayCell } from './DayCell';
+import { isHighlighted } from './highlight';
 
 interface MonthGridProps {
   grid: MonthGridData;
@@ -115,6 +116,7 @@ export function MonthGrid({
               inMonth={day.inMonth}
               today={isTodayKey(day.key, now)}
               selected={selectedKey === day.key}
+              highlighted={isHighlighted(day.key, selectedKey, now)}
               compact={compact}
               events={eventsByDay.get(day.key) ?? NO_EVENTS}
               goingIds={goingIds}

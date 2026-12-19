@@ -1836,3 +1836,137 @@ gh pr create --fill
 # when CI is green
 gh pr merge --squash --delete-branch
 ```
+
+---
+
+# Phase 7 — Web polish
+
+Phase 6 is on hold: the owner ships the web app and PWA only for now, with no store accounts (decided 2026-12-19). T50 to T53 stay listed for later.
+
+### T56 · Branded header and blue accents
+
+**Model:** Sonnet · **Depends on:** T49
+
+**Goal:** Use the blue more, so the app looks less plain, in light and dark mode, without making it look official.
+
+**Files:** `DESIGN.md`, `src/styles/tokens.css`, `src/styles/tokens.test.ts`, `src/styles/base.css`, `src/app/Layout.tsx`, `src/app/AccountMenu.tsx`, `src/features/calendar/MonthGrid.tsx`, `src/features/calendar/DayCell.tsx`, `src/lib/pwa.ts` and `vite.config.ts` (theme color), tests.
+
+**Acceptance:**
+
+- New tokens `--brand`, `--on-brand` and `--tint`, documented in `DESIGN.md` with their contrast in both modes.
+- The header is a solid `--brand` bar; its links use `--on-brand`, with a visible focus ring on the bar.
+- Page and section headings (`h1`, `h2`) use `--primary`.
+- The month grid tints the selected day; when no day is selected (wide screens), it tints today.
+- Browser chrome (`theme-color`) and the manifest's `theme_color` match the header.
+- Gold still means only "going". No gradients, no logo, and the independence notice is unchanged.
+
+**Tests:** token values for the new tokens; the theme color follows `--brand`; the highlighted cell rule (selected, else today).
+
+**Git:**
+
+```
+# before
+git checkout main && git pull
+git checkout -b t56-branded-header
+# after reviewing git status and git diff
+git add -A
+git commit -m "feat: branded header and blue accents"
+git push -u origin t56-branded-header
+gh pr create --fill
+# when CI is green
+gh pr merge --squash --delete-branch
+```
+
+### T57 · Install prompt
+
+**Model:** Sonnet · **Depends on:** T56
+
+**Goal:** Invite people to add the app to their Home Screen, because iOS sends reminders only to an installed web app (`PLAN.md` R5).
+
+**Files:** `src/app/InstallPrompt.tsx`, `src/app/Layout.tsx`, `src/features/notifications/pushSupport.ts` (share the detection), tests.
+
+**Acceptance:**
+
+- iPhone and iPad Safari, not installed: a one-line prompt with the Share > Add to Home Screen steps.
+- Android Chrome and desktop Chromium: an Install button that uses the browser's `beforeinstallprompt` event.
+- Hidden once installed, and after the person dismisses it; the dismissal is remembered on the device.
+- Never shown on the first visit together with the independence notice.
+
+**Tests:** each platform branch; dismissal persists across a reload; hidden when installed.
+
+**Git:**
+
+```
+# before
+git checkout main && git pull
+git checkout -b t57-install-prompt
+# after reviewing git status and git diff
+git add -A
+git commit -m "feat: Home Screen install prompt"
+git push -u origin t57-install-prompt
+gh pr create --fill
+# when CI is green
+gh pr merge --squash --delete-branch
+```
+
+### T58 · Lighthouse pass
+
+**Model:** Sonnet · **Depends on:** T57
+
+**Goal:** Measure the deployed site again and fix what Lighthouse finds.
+
+**Files:** `docs/PERFORMANCE.md`, plus whatever the findings touch (named in the pull request).
+
+**Acceptance:**
+
+- Lighthouse mobile runs on the deployed `*.pages.dev` site for the month view, the event dialog and the About page, signed out. Scores and the date go in `docs/PERFORMANCE.md`.
+- Every failed audit is fixed, or listed with the reason it is not.
+- The bundle budget in `docs/PERFORMANCE.md` still holds.
+
+**Tests:** a test for each fix that can have one.
+
+**Git:**
+
+```
+# before
+git checkout main && git pull
+git checkout -b t58-lighthouse
+# after reviewing git status and git diff
+git add -A
+git commit -m "perf: Lighthouse pass"
+git push -u origin t58-lighthouse
+gh pr create --fill
+# when CI is green
+gh pr merge --squash --delete-branch
+```
+
+### T59 · Accessibility pass
+
+**Model:** Sonnet · **Depends on:** T58
+
+**Goal:** Re-check accessibility against the new design.
+
+**Files:** `docs/AUDIT.md`, `src/test/a11y.test.tsx`, plus whatever the findings touch.
+
+**Acceptance:**
+
+- axe reports no violations on every screen, in light and dark mode.
+- A manual keyboard and screen reader pass (NVDA or VoiceOver) of the main flows: browse the month, open an event, mark going, sign in, admin event form. Findings and fixes go in `docs/AUDIT.md`.
+- Every color pair in use is in `DESIGN.md` with its contrast.
+
+**Tests:** a regression test for each fix.
+
+**Git:**
+
+```
+# before
+git checkout main && git pull
+git checkout -b t59-accessibility
+# after reviewing git status and git diff
+git add -A
+git commit -m "fix: accessibility pass"
+git push -u origin t59-accessibility
+gh pr create --fill
+# when CI is green
+gh pr merge --squash --delete-branch
+```

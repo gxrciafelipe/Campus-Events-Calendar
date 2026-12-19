@@ -16,6 +16,9 @@
   --on-accent: #141a22;
   --accent-edge: #947900;
   --danger: #b3261e;
+  --brand: #0e4c90;
+  --on-brand: #ffffff;
+  --tint: #edf3fb;
 
   /* Organization label colors */
   --label-teal: #0b6b6b;
@@ -81,6 +84,9 @@
     --on-accent: #141a22;
     --accent-edge: #ffd200;
     --danger: #ff9c94;
+    --brand: #123c6e;
+    --on-brand: #ffffff;
+    --tint: #16253a;
 
     --label-teal: #5fd0c8;
     --label-green: #8fd47a;
