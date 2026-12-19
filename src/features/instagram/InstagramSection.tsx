@@ -1,5 +1,6 @@
 import { configuredInstagramAccounts } from './accounts';
 import { InstagramLink } from './InstagramLink';
+import { PostEmbeds } from './PostEmbeds';
 
 /** The Instagram section of the About page. Renders nothing until an account is configured. */
 export function InstagramSection() {
@@ -20,6 +21,7 @@ export function InstagramSection() {
           </li>
         ))}
       </ul>
+      <PostEmbeds />
     </section>
   );
 }

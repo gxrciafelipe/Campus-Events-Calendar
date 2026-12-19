@@ -199,6 +199,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"instagram_posts": {
+                  Row: {
+                    "added_by": string | null,"created_at": string,"id": string,"sort_order": number,"url": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "added_by"?: string | null,"created_at"?: string,"id"?: string,"sort_order"?: number,"url": string
+                  }
+                  Update: {
+                    "added_by"?: string | null,"created_at"?: string,"id"?: string,"sort_order"?: number,"url"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "instagram_posts_added_by_fkey"
+      columns: ["added_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"memberships": {
                   Row: {
                     "added_by": string | null,"created_at": string,"organization_id": string,"user_id": string

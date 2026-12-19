@@ -97,7 +97,7 @@ From a terminal, `gh api repos/<owner>/<repo> --jq .security_and_analysis` shows
 How the files in `public/` take effect:
 
 - `_redirects` sends every unknown path to `index.html`, so a reload on `/month/2026-12` or `/event/<id>` opens the app instead of a 404.
-- `_headers` sets the security headers and the Content-Security-Policy. The policy allows the site itself and the Supabase project, and nothing else. The build fills the Supabase origin into `dist/_headers` from `VITE_SUPABASE_URL`, so the repo names no project. If you change the variable, redeploy so the policy follows it.
+- `_headers` sets the security headers and the Content-Security-Policy. The policy allows the site itself and the Supabase project, plus `https://www.instagram.com` for scripts and frames: the About page loads Instagram's embed only after a visitor taps "Show posts". Nothing else. The build fills the Supabase origin into `dist/_headers` from `VITE_SUPABASE_URL`, so the repo names no project. If you change the variable, redeploy so the policy follows it.
 
 If a browser console ever reports "Refused to connect" or "Refused to load" for a new feature, the feature needs an origin the policy does not list. Add that exact origin to `public/_headers` in the task that adds the feature. Do not use `*`, and do not add `unsafe-eval` (a test forbids both).
 

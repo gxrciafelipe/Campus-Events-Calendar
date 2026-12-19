@@ -16,6 +16,7 @@ import {
   EventDialogRoute,
   EventFormPage,
   EventsPage,
+  InstagramPostsPage,
   OrganizationsPage,
   OrgEventEditPage,
   OrgEventNewPage,
@@ -126,6 +127,10 @@ export const routes: RouteObject[] = [
               { path: 'events/new', element: withSkeleton(<EventFormPage />, <FormSkeleton />) },
               { path: 'events/:id', element: withSkeleton(<EventFormPage />, <FormSkeleton />) },
               { path: 'reports', element: withSkeleton(<ReportsPage />, <ListSkeleton />) },
+              {
+                path: 'instagram',
+                element: withSkeleton(<InstagramPostsPage />, <ListSkeleton />),
+              },
             ],
           },
           { path: '/admin/*', element: <NotFound /> },

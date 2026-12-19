@@ -443,6 +443,20 @@ describe('route guards', () => {
     expect(await screen.findByText('No open reports.')).toBeInTheDocument();
   });
 
+  it('shows the Instagram posts to an admin at /admin/instagram', async () => {
+    renderGuarded('/admin/instagram', {
+      ...adminSupabase(),
+      tables: {
+        ...adminSupabase().tables,
+        instagram_posts: { data: [], error: null },
+      },
+    });
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Instagram posts' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Instagram' })).toHaveAttribute('aria-current', 'page');
+  });
+
   it('renders not-found at /admin/reports for a user who is not an admin', async () => {
     renderGuarded('/admin/reports', {
       initialSession: makeSession(makeUser({ user_metadata: { display_name_confirmed: true } })),

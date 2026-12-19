@@ -1,6 +1,12 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderWithProviders } from '../../test/renderWithProviders';
 import { AboutPage } from './AboutPage';
+
+const supabase = {
+  initialSession: null,
+  tables: { instagram_posts: { data: [], error: null } },
+};
 
 const config = vi.hoisted(() => ({ accounts: [] as { handle: string; url: string }[] }));
 
@@ -24,7 +30,7 @@ describe('AboutPage', () => {
       { handle: 'example.events', url: 'https://www.instagram.com/example.events/' },
       { handle: 'example.campus', url: 'https://www.instagram.com/example.campus/' },
     ];
-    render(<AboutPage />);
+    renderWithProviders(<AboutPage />, { supabase });
 
     expect(screen.getByRole('heading', { level: 2, name: 'Instagram' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /@example\.events on Instagram/ })).toBeInTheDocument();
@@ -32,7 +38,7 @@ describe('AboutPage', () => {
   });
 
   it('has no Instagram section when no account is configured', () => {
-    render(<AboutPage />);
+    renderWithProviders(<AboutPage />, { supabase });
     expect(screen.queryByRole('heading', { name: 'Instagram' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Contact' })).toBeInTheDocument();
   });
