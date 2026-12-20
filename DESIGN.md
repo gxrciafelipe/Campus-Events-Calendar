@@ -26,6 +26,32 @@ Blue is the brand and action color: it fills the header bar, colors page and sec
 
 Checked contrast (WCAG AA): text 17.5:1 light / 16.0:1 dark; muted 6.3 / 7.6; primary on bg 8.6 / 9.3 (also the heading color); on-accent on accent 12.1; on-brand on brand 8.6 / 11.1. On `--tint`: text 15.7 / 13.1, muted 5.7 / 6.2, primary 7.7 / 7.6. Yellow on white is 1.45:1, so yellow is never text, never an icon and never a border on a light background. Dark mode follows `prefers-color-scheme`; every screen is checked in both.
 
+## Color pairs in use
+
+Every foreground and background pair the code uses, as contrast ratios in light / dark. Text pairs need 4.5:1; `--accent-edge` and `--line-strong` are marks and borders, which need 3:1. A dash means the pair is not used. `src/styles/contrast.test.ts` computes each ratio from `tokens.css`, and fails if a class in `src/` puts a text color on a background that is not in this table. Add the row here before using a new pair.
+
+| Foreground | `--bg` | `--bg-subtle` | `--tint` | `--primary` | `--brand` | `--accent` |
+|---|---|---|---|---|---|---|
+| `--text` | 17.5 / 16.0 | 16.0 / 14.6 | 15.7 / 13.1 | — | — | — |
+| `--text-muted` | 6.3 / 7.6 | 5.8 / 6.9 | 5.7 / 6.2 | — | — | — |
+| `--primary` | 8.6 / 9.3 | 7.8 / 8.5 | 7.7 / 7.6 | — | — | — |
+| `--danger` | 6.5 / 9.3 | 6.0 / 8.5 | 5.9 / 7.7 | — | — | — |
+| `--label-teal` | 6.3 / 10.1 | 5.8 / 9.2 | 5.7 / 8.3 | — | — | — |
+| `--label-green` | 6.6 / 10.6 | 6.0 / 9.7 | 5.9 / 8.7 | — | — | — |
+| `--label-purple` | 7.4 / 9.0 | 6.8 / 8.2 | 6.6 / 7.4 | — | — | — |
+| `--label-magenta` | 6.9 / 9.1 | 6.3 / 8.3 | 6.2 / 7.5 | — | — | — |
+| `--label-orange` | 6.5 / 10.4 | 6.0 / 9.5 | 5.8 / 8.6 | — | — | — |
+| `--label-olive` | 6.8 / 11.3 | 6.3 / 10.3 | 6.1 / 9.3 | — | — | — |
+| `--label-brown` | 7.4 / 9.9 | 6.8 / 9.0 | 6.7 / 8.1 | — | — | — |
+| `--label-slate` | 7.5 / 10.0 | 6.9 / 9.1 | 6.7 / 8.2 | — | — | — |
+| `--on-primary` | — | — | — | 8.6 / 9.3 | — | — |
+| `--on-brand` | — | — | — | — | 8.6 / 11.1 | — |
+| `--on-accent` | — | — | — | — | — | 12.1 / 12.1 |
+| `--accent-edge` | 4.2 / 12.9 | 3.8 / 11.8 | 3.8 / 10.6 | — | — | — |
+| `--line-strong` | 3.7 / 4.3 | 3.4 / 3.9 | — | — | — | — |
+
+Focus rings are `--primary` (`--on-brand` on the header), so they are covered by the `--primary` and `--on-brand` rows. A pair that is disabled (50% opacity) is exempt from contrast, as WCAG allows.
+
 ## Organization label colors
 
 Organizations are data, so their color is a key chosen by the admin from this fixed set, never a free hex. Blue and yellow are reserved and not offered. The label text ("RA event") is always shown; color alone never identifies an organization.

@@ -123,3 +123,51 @@ and dark (DevTools → Rendering → `prefers-color-scheme`). In particular, che
 - the week view's today circle;
 - the Going bar pinned to the bottom of the event sheet at 360px, on a flyer event;
 - the skeletons, by throttling the network.
+
+## Accessibility pass after the redesign (task T59, 19 December 2026)
+
+Re-check of accessibility against the blue brand design (T54), and against the screens added since
+the first audit.
+
+### What was checked
+
+- **axe, every screen.** `a11y.test.tsx` now also covers about, privacy, page not found, a new
+  organization event, attendees, check-in, admin reports and admin Instagram posts, and two dialogs
+  opened from a screen: the report form in the event dialog and the delete account confirmation. No
+  violations on any of them. The first-visit notice is on every screen of the run.
+- **Light and dark.** jsdom loads no CSS, so axe sees the same page in both modes and cannot
+  measure contrast. Contrast is therefore computed from `tokens.css` in both modes, by
+  `src/styles/contrast.test.ts` (next point). Nothing in the DOM depends on the color scheme.
+- **Contrast.** `DESIGN.md` now has a "Color pairs in use" table: 15 foregrounds on every background
+  the code puts them on, 44 pairs, each with its ratio in light and dark. The test recomputes each
+  ratio from `tokens.css`, fails if the table and the tokens disagree or a pair falls under 4.5:1
+  (3:1 for `--accent-edge` and `--line-strong`), and scans `src/` for a text color on a background
+  that is not in the table. All 44 pass in both modes. The lowest text ratio is 5.7:1 (muted text
+  and teal labels on `--tint`, light mode). The pairs that were only in this file, on
+  `--bg-subtle` and `--tint`, moved into the table.
+- **Keyboard and screen reader, by reading the code.** Every interactive element on the main flows
+  was checked for a role, an accessible name, a visible focus ring (`--primary`, `--on-brand` in the
+  header) and a 48px target: month grid, event dialog, Going button, sign in, account menu, and the
+  admin event form. The keyboard walkthrough test still passes.
+
+### Finding
+
+| Id  | Screen | Found                                                                                                                                                                                                                  | Fix                                                                                                                                                                    |
+| --- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F14 | Shell  | No way to skip the header. Before the page content, a keyboard user tabbed through the app name, the account menu and whatever notice was showing (first visit, offline, update, install): WCAG 2.4.1 (bypass blocks). | A "Skip to main content" link is the first tab stop. It is hidden until focused, then shows in `--primary` on `--bg`. `main` has `id="main"` so the link has a target. |
+
+Regression test: `Layout.test.tsx` (first in the page, points at `main`, hidden until focused).
+
+### Not done: a screen reader pass
+
+An NVDA or VoiceOver pass needs a person at a machine with one installed; it was not run. The owner
+check below lists what to listen for. Until it is done, the screen reader criterion of T59 is open.
+
+- Month: the grid is announced as "March 2026", each cell as a day with its event count, and
+  arrow keys move between cells.
+- Event: opening it announces the dialog by the event title; Going announces "Going" after Space,
+  and "4 going" is read as the count changes.
+- Sign in: the Google button, then the display name field with its label after the first sign-in.
+- Admin event form: every field is read with its label, and an error is read with its field.
+- Skip link: Tab once on a page, hear "Skip to main content", press Enter, and the next Tab lands
+  on the first control of the page.
