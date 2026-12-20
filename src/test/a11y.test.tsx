@@ -303,6 +303,131 @@ const SCREENS: Screen[] = [
     supabase: ADMIN,
     loaded: () => screen.findByRole('checkbox', { name: 'Grace Hopper' }),
   },
+  {
+    name: 'about',
+    path: '/about',
+    wide: false,
+    supabase: { initialSession: null },
+    loaded: () => screen.findByRole('heading', { level: 1 }),
+  },
+  {
+    name: 'privacy',
+    path: '/privacy',
+    wide: false,
+    supabase: { initialSession: null },
+    loaded: () => screen.findByRole('heading', { level: 1 }),
+  },
+  {
+    name: 'page not found',
+    path: '/nowhere',
+    wide: false,
+    supabase: { initialSession: null },
+    loaded: () => screen.findByRole('heading', { level: 1 }),
+  },
+  {
+    name: 'new organization event',
+    path: '/orgs/org-1/events/new',
+    wide: false,
+    supabase: {
+      initialSession: SIGNED_IN,
+      rows: { profiles: ok(PROFILE) },
+      tables: {
+        memberships: ok([{ organization: { ...ORGANIZATION } }]),
+        categories: ok([{ id: 'c1', name: 'Social' }]),
+        events: ok([]),
+      },
+    },
+    loaded: () => screen.findByRole('textbox', { name: /^Title/ }),
+  },
+  {
+    name: 'attendees',
+    path: '/orgs/org-1/events/e1/attendees',
+    wide: false,
+    supabase: {
+      initialSession: SIGNED_IN,
+      rows: { profiles: ok(PROFILE) },
+      tables: {
+        memberships: ok([{ organization: { ...ORGANIZATION } }]),
+        events: ok(makeEventDetail()),
+      },
+      rpcs: {
+        event_attendees: ok([
+          { user_id: 'u1', display_name: 'Grace Hopper', created_at: '2026-03-01T10:00:00Z' },
+        ]),
+      },
+    },
+    loaded: () => screen.findByText('Grace Hopper'),
+  },
+  {
+    name: 'check-in',
+    path: '/orgs/org-1/events/e1/check-in',
+    wide: false,
+    supabase: {
+      initialSession: SIGNED_IN,
+      rows: { profiles: ok(PROFILE) },
+      tables: {
+        memberships: ok([{ organization: { ...ORGANIZATION } }]),
+        events: ok(
+          makeEventDetail({ starts_at: '2026-03-09T15:00:00Z', ends_at: '2026-03-09T17:00:00Z' }),
+        ),
+      },
+      rpcs: {
+        event_attendees: ok([
+          {
+            user_id: 'u1',
+            display_name: 'Grace Hopper',
+            created_at: '2026-03-01T10:00:00Z',
+            verified: false,
+          },
+        ]),
+        event_attendance_requests: ok([
+          {
+            user_id: 'w1',
+            display_name: 'Wes Walkin',
+            status: 'pending',
+            created_at: '2026-03-09T15:10:00Z',
+          },
+        ]),
+      },
+    },
+    loaded: () => screen.findByText('Grace Hopper'),
+  },
+  {
+    name: 'admin reports',
+    path: '/admin/reports',
+    wide: true,
+    supabase: {
+      ...ADMIN,
+      tables: {
+        ...ADMIN.tables,
+        event_reports: ok([
+          {
+            id: 'r1',
+            reason: 'The time on this event is wrong.',
+            created_at: '2026-03-02T15:00:00Z',
+            event: { ...makeEventListItem(), organization: ORGANIZATION },
+            reporter: { display_name: 'Ada Lovelace' },
+          },
+        ]),
+      },
+    },
+    loaded: () => screen.findByText('The time on this event is wrong.'),
+  },
+  {
+    name: 'admin Instagram posts',
+    path: '/admin/instagram',
+    wide: true,
+    supabase: {
+      ...ADMIN,
+      tables: {
+        ...ADMIN.tables,
+        instagram_posts: ok([
+          { id: 'p1', url: 'https://www.instagram.com/p/Code1/', sort_order: 0 },
+        ]),
+      },
+    },
+    loaded: () => screen.findByText('https://www.instagram.com/p/Code1/'),
+  },
 ];
 
 describe('axe, each main screen in its loaded state', () => {
@@ -319,6 +444,31 @@ describe('axe, each main screen in its loaded state', () => {
     renderApp('/admin/organizations', ADMIN);
     fireEvent.click(await screen.findByRole('button', { name: 'New organization' }));
     await screen.findByRole('dialog', { name: 'New organization' });
+
+    await expectNoAxeViolations();
+  });
+});
+
+describe('axe, dialogs opened from a screen', () => {
+  it('the report form in the event dialog has no violations', async () => {
+    stubViewport(true);
+    renderApp('/event/e1', CALENDAR);
+    await screen.findByRole('dialog', { name: 'Movie night' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Report' }));
+    await screen.findByRole('textbox', { name: "What's wrong with this event?" });
+
+    await expectNoAxeViolations();
+  });
+
+  it('the delete account confirmation has no violations', async () => {
+    stubViewport(false);
+    renderApp('/profile', {
+      initialSession: SIGNED_IN,
+      rows: { profiles: ok(PROFILE) },
+      tables: { rsvps: ok([]), memberships: ok([]), event_hosts: ok([]), events: ok([]) },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete account' }));
+    await screen.findByRole('alertdialog', { name: 'Delete your account?' });
 
     await expectNoAxeViolations();
   });

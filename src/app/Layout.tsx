@@ -24,6 +24,13 @@ export function Layout() {
 
   return (
     <div className="flex min-h-dvh flex-col">
+      {/* The first tab stop: it hides until focused, then lets keyboard users skip the header and notices. */}
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10 focus:inline-flex focus:min-h-12 focus:items-center focus:rounded-control focus:bg-bg focus:px-4 focus:text-body focus:font-medium focus:text-primary"
+      >
+        Skip to main content
+      </a>
       {/* The brand bar. Its controls draw their focus ring in --on-brand: --primary would vanish here. */}
       <header className="flex items-center justify-between gap-4 bg-brand px-4 py-2 text-on-brand">
         <Link
@@ -38,7 +45,7 @@ export function Layout() {
       <UpdatePrompt />
       <FirstVisitNotice onDismiss={() => setNoticeDismissed(true)} />
       <InstallPrompt ready={noticeDismissed} />
-      <main className="flex-1 px-4 py-6">
+      <main id="main" tabIndex={-1} className="flex-1 px-4 py-6 focus:outline-none">
         <Outlet />
       </main>
       <Footer />
