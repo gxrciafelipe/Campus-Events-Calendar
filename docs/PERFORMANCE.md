@@ -43,7 +43,37 @@ Lighthouse 13.9, mobile preset (Moto G Power, simulated 4× CPU slowdown, 1.6 Mb
 | 3   | 100         | 0.76 s | 0.021 | 0.8 s | 60 ms |
 
 Both are inside the budget. These are lab numbers from a local server with no network between the
-page and the API, so repeat them against the deployed site before trusting the margin.
+page and the API, the deployed site is measured in the next section.
+
+## Deployed site, T58
+
+Lighthouse 13.9.1, mobile preset, signed out, `https://campus-events-calendar.pages.dev`, 19 December
+2026, one run per page, **before** the fixes below. The event is a published one with a flyer.
+
+| Page          | Performance | Accessibility | Best practices | SEO | LCP   | CLS   | FCP   | TBT   |
+| ------------- | ----------- | ------------- | -------------- | --- | ----- | ----- | ----- | ----- |
+| `/month/…`    | 100         | 100           | 100            | 82  | 0.9 s | 0     | 0.9 s | 70 ms |
+| `/event/<id>` | 96          | 100           | 100            | 83  | 2.7 s | 0.029 | 0.9 s | 40 ms |
+| `/about`      | 100         | 100           | 100            | 82  | 1.0 s | 0     | 1.0 s | 10 ms |
+
+The month view is inside the budget on the real network (LCP 0.9 s, CLS 0). The event dialog missed
+the 2.5 s LCP: its flyer was the largest paint and was `loading="lazy"`.
+
+Failed audits and what was done:
+
+| Audit                                            | Pages | Result                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------ | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LCP, LCP request discovery                       | event | **Fixed.** The flyer now loads eagerly with `fetchpriority="high"` (`Flyer.tsx`, test in `EventDialog.test.tsx`). It sits at the top of the dialog, so it is always in view. The request still starts after the route's data arrives, because the flyer path comes from the API; it cannot be in the HTML. |
+| `robots.txt` invalid (32 errors)                 | all   | **Fixed.** The single-page fallback served `index.html` for `/robots.txt`. `public/robots.txt` now exists (`src/lib/seo.test.ts`).                                                                                                                                                                         |
+| Meta description missing                         | all   | **Fixed.** `index.html` has one, filled from `APP_TAGLINE` in `src/lib/config.ts` at build time (`src/lib/seo.test.ts`).                                                                                                                                                                                   |
+| Unused JavaScript (31–101 kB)                    | all   | **Not fixed.** Lighthouse counts the Supabase and router code the page does not run on first paint. It is the vendor chunks listed under Budget; trimming it means dropping a library (see the note on `realtime-js` above).                                                                               |
+| Render-blocking request (150–170 ms)             | all   | **Not fixed.** The one stylesheet is the app's CSS. Inlining it would grow `index.html` for every visit and defeat caching; the page still scores 100.                                                                                                                                                     |
+| Network dependency tree                          | all   | **Not fixed.** Informational: the chain is HTML, entry script, vendor chunks. The vendor chunks are preloaded already.                                                                                                                                                                                     |
+| Image delivery (12 kB)                           | event | **Not fixed.** The flyer is already converted to WebP on upload; the remaining saving is a lower quality setting, a trade against legibility of small flyer text.                                                                                                                                          |
+| `llms.txt`, agent-readable schema (`ard-schema`) | all   | **Not applicable.** Optional files for AI agents (the "agentic browsing" category, not part of the scored four). The site has no content it wants to publish that way.                                                                                                                                     |
+
+**To do after this ships:** deploy, then run the three pages again and replace the SEO column and the
+event LCP above with the new numbers. They were not re-measured, since the fixes are not deployed.
 
 ## What was done
 

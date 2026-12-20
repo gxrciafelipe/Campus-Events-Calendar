@@ -215,11 +215,12 @@ describe('EventDialog', () => {
   });
 
   describe('flyer', () => {
-    it('reserves its aspect ratio, lazy-loads and has alt text from the title', async () => {
+    it('reserves its aspect ratio, loads eagerly with high priority and has alt text from the title', async () => {
       renderDialog(makeDetail());
       const image = await screen.findByRole('img', { name: 'Flyer for Movie night' });
 
-      expect(image).toHaveAttribute('loading', 'lazy');
+      expect(image).toHaveAttribute('loading', 'eager');
+      expect(image).toHaveAttribute('fetchpriority', 'high');
       expect(image).toHaveAttribute('width', '800');
       expect(image).toHaveAttribute('height', '1000');
       expect(image).toHaveAttribute(

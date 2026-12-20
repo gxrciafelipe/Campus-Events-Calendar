@@ -9,7 +9,7 @@ interface FlyerProps {
 }
 
 /**
- * A full-bleed flyer. Reserves its aspect ratio, lazy-loads, shows once fully loaded (no fade: only
+ * A full-bleed flyer. Reserves its aspect ratio, loads eagerly (it is the largest paint of the event dialog, so it must not wait for lazy-loading), shows once fully loaded (no fade: only
  * three things animate, see DESIGN.md) and hides if it cannot load.
  */
 export function Flyer({ title, src, width, height }: FlyerProps) {
@@ -25,7 +25,8 @@ export function Flyer({ title, src, width, height }: FlyerProps) {
         width={width}
         height={height}
         alt={`Flyer for ${title}`}
-        loading="lazy"
+        loading="eager"
+        fetchPriority="high"
         decoding="async"
         onLoad={() => setLoaded(true)}
         onError={() => setFailed(true)}
